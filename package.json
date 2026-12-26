@@ -38,7 +38,7 @@
     "xmlbuilder2": "^5.1.4"
   },
   "devDependencies": {
-    "@types/mailparser": "^3.9.0",
+    "@types/mailparser": "^3.10.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
