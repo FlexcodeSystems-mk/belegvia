@@ -1,0 +1,7 @@
+{
+  "validator": "1.6.3",
+  "rules": "XRechnung 3.0.2",
+  "rulesRelease": "2026-08-31",
+  "validatorUrl": "https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar",
+  "configUrl": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip"
+}

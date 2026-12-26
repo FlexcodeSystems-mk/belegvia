@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+.pipeline/
+*-report.xml
+THIRD-PARTY-NOTICES.txt
+.env
+.env.*

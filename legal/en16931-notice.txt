@@ -1,0 +1,3 @@
+This application uses the European standard EN 16931. The reproduction is
+permitted with the permission of CEN and DIN, the owners of the copyright.
+CEN and DIN accept no liability for the use of this application.

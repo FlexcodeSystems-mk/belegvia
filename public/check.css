@@ -1,0 +1,20 @@
+.check-page { background: var(--paper); color: var(--ink); min-height: 100vh; }
+.check-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 820px; margin: 0 auto; padding: 18px 20px; }
+.check-header img { display: block; height: 36px; width: auto; }
+.check-main { max-width: 820px; margin: 0 auto; padding: 12px 20px 64px; }
+.check-main h1 { font-size: clamp(28px, 5vw, 40px); margin: 16px 0 10px; letter-spacing: -0.01em; }
+.check-lead { font-size: 18px; color: var(--muted); max-width: 60ch; margin: 0 0 22px; }
+.check-drop { position: relative; border: 2px dashed var(--accent); border-radius: 16px; background: var(--card); padding: 34px 20px; text-align: center; transition: background 0.15s ease; }
+.check-drop.over { background: var(--accent-soft); }
+.check-drop label { display: grid; gap: 4px; cursor: pointer; }
+.check-drop label strong { font-size: 18px; color: var(--accent-dark); }
+.check-drop label span { color: var(--muted); font-size: 14px; }
+.check-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.check-drop:focus-within { outline: 3px solid var(--amber); outline-offset: 3px; }
+#check-result { margin-top: 22px; display: grid; gap: 14px; }
+#check-result.hidden { display: none; }
+.check-explain { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 24px; }
+.check-explain h2 { font-size: 20px; margin: 0 0 10px; }
+.check-explain ul { padding-left: 20px; display: grid; gap: 6px; }
+.button-link { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 11px 18px; border-radius: 10px; margin-top: 6px; }
+.button-link:hover { background: var(--accent-dark); }

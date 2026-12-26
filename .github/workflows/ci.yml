@@ -1,0 +1,52 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: belegvia_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Types
+        run: npx tsc -p tsconfig.json --noEmit
+      - name: Tests with the official validator and a real database
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/belegvia_test
+      - name: PDF/A-3 and reduced profiles
+        run: npm run format-check
+      - name: API description is up to date
+        run: npm run openapi && git diff --exit-code docs/
+      - name: Build
+        run: npm run build
+      - name: Accessibility scanner (test tool, not a project package)
+        run: npm install --no-save axe-core
+      - name: Browser run and accessibility scan
+        run: npm run browser-check
+      - name: Known vulnerabilities in the packages that ship
+        run: npm audit --omit=dev --audit-level=high
