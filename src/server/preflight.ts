@@ -40,7 +40,7 @@ export function corePreflight(env: Env = effectiveSettings(), root = process.cwd
   const mail = env.RESEND_API_KEY ? Boolean(env.RESEND_FROM || env.SMTP_FROM) : Boolean(env.SMTP_HOST);
   add(mail ? "ok" : "warning", "mail", mail ? "Mail sending is set up." : "Mail sending is not set up (SMTP_HOST, or RESEND_API_KEY with RESEND_FROM). Invoices can only be downloaded, and no password or confirmation mail goes out.");
 
-  if (env.REQUIRE_EMAIL_CONFIRMATION === "1" && !mail) add("blocker", "confirmation", "REQUIRE_EMAIL_CONFIRMATION=1 needs mail sending, or nobody can confirm their address.");
+  if (env.REQUIRE_EMAIL_CONFIRMATION === "1" && !mail) add("warning", "confirmation", "REQUIRE_EMAIL_CONFIRMATION=1 has no effect until mail sending is set up. New addresses are not checked.");
   else if (env.REQUIRE_EMAIL_CONFIRMATION === "1") add("ok", "confirmation", "New accounts must confirm their email address.");
 
   add(env.TRUST_PROXY === "1" ? "ok" : "warning", "proxy", env.TRUST_PROXY === "1" ? "TRUST_PROXY=1: the login limit sees the real caller behind the proxy." : "TRUST_PROXY is not set. Behind a reverse proxy set TRUST_PROXY=1, or the login limit counts the proxy as one caller.");

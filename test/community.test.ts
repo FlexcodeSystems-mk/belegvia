@@ -502,7 +502,7 @@ test("the go-live check names what blocks a live server", async () => {
   assert.equal(level(bare, "mail"), "warning");
   const plain = corePreflight({ NODE_ENV: "production", PUBLIC_APP_URL: "http://rechnung.example.de", REQUIRE_EMAIL_CONFIRMATION: "1" });
   assert.equal(level(plain, "address"), "blocker", "a live server needs https");
-  assert.equal(level(plain, "confirmation"), "blocker", "confirmation without mail locks everyone out");
+  assert.equal(level(plain, "confirmation"), "warning", "without mail nobody is asked to confirm");
   const good = corePreflight({ NODE_ENV: "production", PUBLIC_APP_URL: "https://rechnung.example.de", REQUIRE_EMAIL_CONFIRMATION: "1", SMTP_HOST: "smtp.example.de", TRUST_PROXY: "1", SECURITY_CONTACT: "s@example.de", DATABASE_URL: "postgres://x" });
   assert.deepEqual(good.filter((item) => item.level === "blocker"), []);
   assert.equal(level(good, "validator"), "ok");
