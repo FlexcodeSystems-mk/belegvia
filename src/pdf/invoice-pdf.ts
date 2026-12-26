@@ -99,10 +99,11 @@ export function extractXmlFromPdf(pdf: Buffer): string | undefined {
   if (direct) return direct;
 
   const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  const budget: InflateBudget = { left: PDF_INFLATE_TOTAL_MAX };
   let match: RegExpExecArray | null;
-  while ((match = streamPattern.exec(raw))) {
+  while (budget.left > 0 && (match = streamPattern.exec(raw))) {
     const bytes = Buffer.from(match[1] ?? "", "latin1");
-    const inflated = tryInflate(bytes);
+    const inflated = tryInflate(bytes, budget);
     if (!inflated) continue;
     const found = findInvoiceXml(inflated.toString("utf8")) ?? findInvoiceXml(inflated.toString("latin1"));
     if (found) return found;
@@ -116,9 +117,10 @@ export function extractPdfText(pdf: Buffer): string {
   const raw = pdf.toString("latin1");
   const chunks: string[] = [];
   const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  const budget: InflateBudget = { left: PDF_INFLATE_TOTAL_MAX };
   let match: RegExpExecArray | null;
-  while ((match = streamPattern.exec(raw))) {
-    const inflated = tryInflate(Buffer.from(match[1] ?? "", "latin1"));
+  while (budget.left > 0 && (match = streamPattern.exec(raw))) {
+    const inflated = tryInflate(Buffer.from(match[1] ?? "", "latin1"), budget);
     const text = (inflated ?? Buffer.from(match[1] ?? "", "latin1")).toString("latin1");
     const pieces = [...text.matchAll(/\((?:\\.|[^\\)])*\)/g)].map((item) =>
       item[0].slice(1, -1).replace(/\\([()\\])/g, "$1"),
@@ -388,10 +390,23 @@ function findInvoiceXml(text: string): string | undefined {
   return slice.slice(0, end + endTag.length);
 }
 
-function tryInflate(bytes: Buffer): Buffer | undefined {
+// A packed stream in a PDF can unpack to many times its size. One stream may grow to this many bytes,
+// and all streams of one file together to the second number. What goes beyond is left unread.
+export const PDF_INFLATE_STREAM_MAX = 16 * 1024 * 1024;
+export const PDF_INFLATE_TOTAL_MAX = 48 * 1024 * 1024;
+
+type InflateBudget = { left: number };
+
+function tryInflate(bytes: Buffer, budget: InflateBudget): Buffer | undefined {
+  const limit = Math.min(PDF_INFLATE_STREAM_MAX, budget.left);
+  if (limit <= 0) return undefined;
   try {
-    return inflateSync(bytes);
-  } catch {
+    const inflated = inflateSync(bytes, { maxOutputLength: limit });
+    budget.left -= inflated.length;
+    return inflated;
+  } catch (error) {
+    // A stream that hit the limit has used that much of the budget. Other errors mean it was not packed at all.
+    if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") budget.left -= limit;
     return undefined;
   }
 }

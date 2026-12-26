@@ -4,9 +4,10 @@ import { sessionFrom, type AppContext } from "../context.js";
 
 export function registerAccessRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/users/invite", async (request) => {
+    const session = sessionFrom(ctx, request);
     const body = request.body as { email?: string; role?: Role };
-    if (!body.email || !body.role) throw new Error("Email and role are required.");
-    return ctx.store.createInvite(sessionFrom(ctx, request), body.email, body.role);
+    if (!body?.email || !body.role) throw new Error("Email and role are required.");
+    return ctx.store.createInvite(session, body.email, body.role);
   });
 
   app.post("/users/:id/reset", async (request) => {

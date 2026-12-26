@@ -86,15 +86,17 @@ export function registerMasterRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // Import from a CSV file of another tool. With dryRun the file is only read and counted.
   app.post("/import/contacts", async (request) => {
+    const session = sessionFrom(ctx, request);
     const body = request.body as { csv?: string; dryRun?: boolean };
     if (!body?.csv) throw new Error("CSV content is required.");
-    return ctx.store.importContacts(sessionFrom(ctx, request), body.csv, body.dryRun === true);
+    return ctx.store.importContacts(session, body.csv, body.dryRun === true);
   });
 
   app.post("/import/products", async (request) => {
+    const session = sessionFrom(ctx, request);
     const body = request.body as { csv?: string; dryRun?: boolean };
     if (!body?.csv) throw new Error("CSV content is required.");
-    return ctx.store.importProducts(sessionFrom(ctx, request), body.csv, body.dryRun === true);
+    return ctx.store.importProducts(session, body.csv, body.dryRun === true);
   });
 
   // Which checker and rule set are installed. With check=1 the publisher is asked for a newer rule release.

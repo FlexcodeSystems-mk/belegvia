@@ -13,7 +13,7 @@ import { readyCompany } from "./ready-company.js";
 function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
   return {
     number, issueDate: "2026-12-22", dueDate: "2027-01-05", deliveryDate: "2026-12-20", currency: "EUR", profile: "en16931",
-    seller: { name: "Firma A", street: "Markt 1", postcode: "40213", city: "Duesseldorf", country: "DE", vatId: "DE123456789", email: "a@firma-a.de", phone: "0211123456", contactName: "Max" },
+    seller: { name: "Firma A", street: "Markt 1", postcode: "40213", city: "Duesseldorf", country: "DE", vatId: "DE123456789", email: "a@firma-a.example", phone: "0211123456", contactName: "Max" },
     buyer: { name: "Kunde AG", street: "Weg 2", postcode: "10115", city: "Berlin", country: "DE", email: "k@kunde.example" },
     lines: [{ id: "1", name: "Beratung", quantity: 10, unit: "HUR", netPrice: 100, vatRate: 19 }],
     iban: "DE89370400440532013000", bic: "COBADEFFXXX", paymentTerms: "14 Tage", buyerReference: "04011000-12345-03", ...extra,
@@ -23,7 +23,7 @@ function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
 async function start() {
   const store = new TenantStore();
   const app = await buildApp(store);
-  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.de", password: "secret-a" } });
+  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.example", password: "secret-a" } });
   const headers = { authorization: `Bearer ${created.json().token}` };
   await readyCompany(app, headers);
   const call = async (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) => {
@@ -49,7 +49,7 @@ test("notes stay with the document, show in the history and are never part of th
   const timeline = (await call("GET", `/invoices/${saved.id}/timeline`)).body;
   const note = timeline.events.find((event: { action: string }) => event.action === "note");
   assert.equal(note.text, "Kunde ruft Freitag zurück.");
-  assert.equal(note.user, "a@firma-a.de");
+  assert.equal(note.user, "a@firma-a.example");
   assert.doesNotMatch((await call("GET", `/invoices/${saved.id}/xml`)).body, /ruft Freitag/);
 });
 

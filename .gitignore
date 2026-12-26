@@ -6,3 +6,4 @@ data/
 THIRD-PARTY-NOTICES.txt
 .env
 .env.*
+!.env.example

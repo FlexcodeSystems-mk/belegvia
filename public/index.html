@@ -9,11 +9,19 @@
     <meta name="theme-color" content="#102033" />
     <link rel="icon" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#102033" />
-    <link rel="apple-touch-icon" href="/brand/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Belegvia" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
+    <div id="install-banner" class="install-banner hidden" role="region" aria-label="App installieren">
+      <img src="/brand/icon-192.png" alt="" width="40" height="40" />
+      <p id="install-text">Belegvia als App auf diesem Gerät installieren.</p>
+      <button type="button" class="primary" id="install-yes">Installieren</button>
+      <button type="button" class="ghost" id="install-no" aria-label="Schließen">Später</button>
+    </div>
     <a class="skip-link" href="#main">Zum Inhalt springen</a>
     <main id="auth" class="auth-shell">
       <div class="auth-brand">
@@ -57,6 +65,8 @@
             <label>Firmenname <input name="name" required /></label>
             <label>E-Mail <input name="email" type="email" required /></label>
             <label>Passwort <input name="password" type="password" minlength="8" required /></label>
+            <label id="setup-token-field" class="hidden">Einrichtungscode <input name="setupToken" autocomplete="off" /></label>
+            <p class="muted" id="trial-note">7 Tage kostenlos testen. Keine Zahlungsdaten nötig.</p>
             <button class="primary" type="submit">Firma anlegen</button>
           </form>
         </div>

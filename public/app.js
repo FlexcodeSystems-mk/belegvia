@@ -545,20 +545,76 @@ if (inviteToken) {
   document.getElementById("invite-form").classList.remove("hidden");
   document.getElementById("invite-form").token.value = inviteToken;
 }
+// The website sends visitors here with ?signup=1 (and the address they typed as &email=).
+const entry = new URLSearchParams(location.search);
 fetch("/signup-status").then((response) => response.json()).then((status) => {
-  if (!status.open) document.getElementById("tab-register").classList.add("hidden");
+  if (!status.open) {
+    document.getElementById("tab-register").classList.add("hidden");
+    return;
+  }
+  if (status.setupToken) {
+    // A self-hosted server with SETUP_TOKEN: the first company needs the code the operator set.
+    document.getElementById("setup-token-field").classList.remove("hidden");
+    document.getElementById("register-form").setupToken.required = true;
+  }
+  if (status.trialDays) document.getElementById("trial-note").textContent = `${status.trialDays} Tage kostenlos testen. Keine Zahlungsdaten nötig.`;
+  if ((entry.has("signup") || location.hash === "#signup") && !state.token) {
+    showAuth("register");
+    const email = entry.get("email");
+    if (email && /^[^\s@]+@[^\s@]+$/.test(email)) document.getElementById("register-form").email.value = email.slice(0, 200);
+    const form = document.getElementById("register-form");
+    form.closest(".auth-card")?.scrollIntoView({ block: "start" });
+    form.name.focus({ preventScroll: true });
+  }
 });
+setupInstallBanner();
 for (const select of document.querySelectorAll(".lang-select")) {
   select.value = state.lang;
   select.addEventListener("change", () => window.KB?.setLanguage(select.value));
 }
 if (state.token) startApp();
 
+// The offer to install the app: one tap where the browser supports it, a short hint on iPhone and iPad.
+function setupInstallBanner() {
+  const banner = document.getElementById("install-banner");
+  if (!banner) return;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const dismissed = Number(localStorage.getItem("install-dismissed") || 0) > Date.now() - 14 * 24 * 60 * 60 * 1000;
+  if (standalone || dismissed) return;
+  const yes = document.getElementById("install-yes");
+  const hide = () => banner.classList.add("hidden");
+  document.getElementById("install-no").addEventListener("click", () => {
+    localStorage.setItem("install-dismissed", String(Date.now()));
+    hide();
+  });
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferred = event;
+    banner.classList.remove("hidden");
+  });
+  yes.addEventListener("click", async () => {
+    if (!deferred) return hide();
+    deferred.prompt();
+    await deferred.userChoice.catch(() => undefined);
+    deferred = null;
+    hide();
+  });
+  window.addEventListener("appinstalled", hide);
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios && /safari/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent)) {
+    document.getElementById("install-text").textContent = "Als App nutzen: unten auf Teilen tippen, dann \u201EZum Home-Bildschirm\u201C.";
+    yes.classList.add("hidden");
+    banner.classList.remove("hidden");
+  }
+}
+
 function showAuth(which) {
   document.getElementById("login-form").classList.toggle("hidden", which !== "login");
   document.getElementById("register-form").classList.toggle("hidden", which !== "register");
   document.getElementById("tab-login").classList.toggle("active", which === "login");
   document.getElementById("tab-register").classList.toggle("active", which === "register");
+  document.getElementById("show-reset").closest("p")?.classList.toggle("hidden", which === "register");
 }
 
 async function enter(url, data) {

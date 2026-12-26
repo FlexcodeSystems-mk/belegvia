@@ -22,7 +22,7 @@ const invoice = {
     vatId: "DE123456789",
     contactName: "Buchhaltung",
     phone: "+49 211 000000",
-    email: "rechnung@beispiel.de",
+    email: "rechnung@beispiel.example",
   },
   buyer: {
     name: "Kunde AG",
@@ -30,7 +30,7 @@ const invoice = {
     postcode: "40213",
     city: "Duesseldorf",
     country: "DE",
-    email: "einkauf@kunde.de",
+    email: "einkauf@kunde.example",
   },
   iban: "DE89370400440532013000",
   bic: "COBADEFFXXX",

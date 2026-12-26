@@ -34,7 +34,7 @@ test("the database keeps one row per record and writes only what changed", { ski
   const db = (await connectPostgres(store, sessions, url))!;
   assert.ok(db, "the test database must answer");
   const app = await buildApp(store, sessions);
-  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.de", password: "secret-a" } });
+  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.example", password: "secret-a" } });
   const headers = { authorization: `Bearer ${created.json().token}` };
   await readyCompany(app, headers);
   const ids: string[] = [];
@@ -99,7 +99,7 @@ test("data from the old single document moves into rows on the first start", { s
   await admin.query("create table app_state (id text primary key, body jsonb not null, updated_at timestamptz not null default now())");
 
   const old = new TenantStore();
-  const session = old.createTenant("Alt GmbH", "alt@firma.de", "secret-a");
+  const session = old.createTenant("Alt GmbH", "alt@firma.example", "secret-a");
   old.saveCustomer(session, { name: "Bestandskunde", street: "Weg 1", postcode: "10115", city: "Berlin", country: "DE" });
   await admin.query("insert into app_state (id, body) values ('main', $1::jsonb)", [JSON.stringify({ store: old.exportSnapshot(), sessions: [] })]);
 

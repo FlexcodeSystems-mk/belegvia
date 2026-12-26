@@ -21,8 +21,8 @@ function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
     deliveryDate: "2026-12-20",
     currency: "EUR",
     profile: "en16931",
-    seller: { name: "Firma A", street: "Markt 1", postcode: "40213", city: "Duesseldorf", country: "DE", vatId: "DE123456789", email: "a@firma-a.de", phone: "0211123456", contactName: "Max" },
-    buyer: { name: "Kunde AG", street: "Weg 2", postcode: "10115", city: "Berlin", country: "DE", email: "k@kunde.de" },
+    seller: { name: "Firma A", street: "Markt 1", postcode: "40213", city: "Duesseldorf", country: "DE", vatId: "DE123456789", email: "a@firma-a.example", phone: "0211123456", contactName: "Max" },
+    buyer: { name: "Kunde AG", street: "Weg 2", postcode: "10115", city: "Berlin", country: "DE", email: "k@kunde.example" },
     lines: [{ id: "1", name: "Beratung", quantity: 1, unit: "C62", netPrice: 100, vatRate: 19 }],
     iban: "DE89370400440532013000",
     bic: "COBADEFFXXX",
@@ -34,7 +34,7 @@ function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
 
 async function start(store = new TenantStore()) {
   const app = await buildApp(store);
-  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.de", password: "secret-a" } });
+  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.example", password: "secret-a" } });
   assert.equal(created.statusCode, 200, created.body);
   const headers = { authorization: `Bearer ${created.json().token}` };
   await readyCompany(app, headers);
@@ -59,15 +59,15 @@ test("the free edition reports itself and serves one company with three users", 
   assert.deepEqual(edition.json(), { name: "community", features: [] });
   assert.equal((await app.inject({ method: "GET", url: "/health" })).json().product, "community");
 
-  const second = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma B", email: "b@firma-b.de", password: "secret-b" } });
+  const second = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma B", email: "b@firma-b.example", password: "secret-b" } });
   assert.equal(second.statusCode, 400);
   assert.equal((await app.inject({ method: "GET", url: "/signup-status" })).json().open, false);
 
   for (const name of ["zwei", "drei"]) {
-    const added = await app.inject({ method: "POST", url: "/users", headers, payload: { email: `${name}@firma-a.de`, role: "creator", password: "secret-u" } });
+    const added = await app.inject({ method: "POST", url: "/users", headers, payload: { email: `${name}@firma-a.example`, role: "creator", password: "secret-u" } });
     assert.equal(added.statusCode, 200, added.body);
   }
-  const fourth = await app.inject({ method: "POST", url: "/users", headers, payload: { email: "vier@firma-a.de", role: "viewer", password: "secret-u" } });
+  const fourth = await app.inject({ method: "POST", url: "/users", headers, payload: { email: "vier@firma-a.example", role: "viewer", password: "secret-u" } });
   assert.equal(fourth.statusCode, 400);
   const usage = (await app.inject({ method: "GET", url: "/billing", headers })).json();
   assert.deepEqual([usage.plan, usage.users, usage.seatLimit, usage.invoiceLimit], ["community", 3, 3, null]);
@@ -179,9 +179,9 @@ test("the free edition guards its data: damaged file, parallel numbers, wrong pa
   assert.deepEqual(results.map((item) => item.statusCode).sort(), [200, 400, 400]);
   assert.ok(existsSync(path.join(dir, "blobs")));
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    await app.inject({ method: "POST", url: "/login", payload: { email: "a@firma-a.de", password: `falsch-${attempt}` } });
+    await app.inject({ method: "POST", url: "/login", payload: { email: "a@firma-a.example", password: `falsch-${attempt}` } });
   }
-  assert.equal((await app.inject({ method: "POST", url: "/login", payload: { email: "a@firma-a.de", password: "secret-a" } })).statusCode, 429);
+  assert.equal((await app.inject({ method: "POST", url: "/login", payload: { email: "a@firma-a.example", password: "secret-a" } })).statusCode, 429);
   await app.close();
 
   const file = path.join(dir, "state.json");
@@ -195,7 +195,7 @@ test("the free edition guards its data: damaged file, parallel numbers, wrong pa
 test("data written by the hosted edition loads in the free edition unchanged", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "community-move-"));
   const store = new TenantStore(dir);
-  const session = store.createTenant("Firma A", "a@firma-a.de", "secret-a");
+  const session = store.createTenant("Firma A", "a@firma-a.example", "secret-a");
   const snapshot = store.exportSnapshot() as unknown as Record<string, unknown[]>;
   (snapshot.tenants[0] as Record<string, unknown>).plan = "standard";
   (snapshot.tenants[0] as Record<string, unknown>).webhooks = [{ id: "w1", url: "https://example.org/hook", secret: "s" }];
@@ -314,7 +314,7 @@ test("a received invoice can be rejected with a reply for the supplier", async (
   const preview = await app.inject({ method: "POST", url: `/invoices/${id}/reject/preview`, headers, payload: { reason: "Bestellnummer fehlt" } });
   assert.match(preview.json().text, /Rechnung LIEFERANT-7 vom 22\.12\.2026/);
   assert.match(preview.json().text, /Grund: Bestellnummer fehlt/);
-  assert.equal(preview.json().to, "a@firma-a.de");
+  assert.equal(preview.json().to, "a@firma-a.example");
 
   const empty = await app.inject({ method: "POST", url: `/invoices/${id}/reject`, headers, payload: { reason: "  " } });
   assert.equal(empty.statusCode, 400);
@@ -354,13 +354,13 @@ test("sign-up asks for a confirmed address when the server requires it", async (
   try {
     const store = new TenantStore();
     const app = await buildApp(store);
-    const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Neu GmbH", email: "neu@firma.de", password: "secret-a" } });
+    const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Neu GmbH", email: "neu@firma.example", password: "secret-a" } });
     assert.equal(created.json().emailPending, true);
     const headers = { authorization: `Bearer ${created.json().token}` };
     assert.equal((await app.inject({ method: "GET", url: "/session", headers })).json().emailPending, true);
 
     // Until the link is used: no invitations and no mail to others.
-    const invite = await app.inject({ method: "POST", url: "/users/invite", headers, payload: { email: "b@firma.de", role: "viewer" } });
+    const invite = await app.inject({ method: "POST", url: "/users/invite", headers, payload: { email: "b@firma.example", role: "viewer" } });
     assert.equal(invite.statusCode, 400);
     assert.match(invite.json().message ?? invite.body, /confirm your email/);
 
@@ -377,7 +377,7 @@ test("sign-up asks for a confirmed address when the server requires it", async (
     assert.equal((await app.inject({ method: "GET", url: "/session", headers })).json().emailPending, false);
     const again = await app.inject({ method: "POST", url: "/email/confirm", payload: { token: link!.token } });
     assert.equal(again.statusCode, 400, "the link works once");
-    const inviteNow = await app.inject({ method: "POST", url: "/users/invite", headers, payload: { email: "b@firma.de", role: "viewer" } });
+    const inviteNow = await app.inject({ method: "POST", url: "/users/invite", headers, payload: { email: "b@firma.example", role: "viewer" } });
     assert.equal(inviteNow.statusCode, 200, inviteNow.body);
   } finally {
     delete process.env.REQUIRE_EMAIL_CONFIRMATION;
@@ -416,7 +416,7 @@ test("files attached to an invoice travel inside the XML and come back out", asy
 
 test("contacts and products come in from CSV files of other tools", async () => {
   const { app, headers } = await start();
-  const contacts = "\uFEFFFirma;Straße;PLZ;Ort;Land;E-Mail;USt-IdNr.;Kontaktart;Notiz\r\n\"Müller & Söhne GmbH\";\"Hauptstr. 5\";50667;Köln;Deutschland;info@mueller.de;DE 811 111 111;Kunde;x\r\nHolz Lang;Am Wald 2;80331;München;DE;;;Lieferant;\r\n;Ohne Name 1;;;;;;;\r\nFalsch AG;Weg 1;10115;Berlin;DE;keine-mail;;;\r\n";
+  const contacts = "\uFEFFFirma;Straße;PLZ;Ort;Land;E-Mail;USt-IdNr.;Kontaktart;Notiz\r\n\"Müller & Söhne GmbH\";\"Hauptstr. 5\";50667;Köln;Deutschland;info@mueller.example;DE 811 111 111;Kunde;x\r\nHolz Lang;Am Wald 2;80331;München;DE;;;Lieferant;\r\n;Ohne Name 1;;;;;;;\r\nFalsch AG;Weg 1;10115;Berlin;DE;keine-mail;;;\r\n";
   const preview = await app.inject({ method: "POST", url: "/import/contacts", headers, payload: { csv: contacts, dryRun: true } });
   assert.equal(preview.statusCode, 200, preview.body);
   assert.deepEqual([preview.json().rows, preview.json().created, preview.json().skipped.length], [4, 2, 2]);

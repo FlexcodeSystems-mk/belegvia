@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Belegvia",
   "short_name": "Belegvia",
   "description": "E-Rechnungen erstellen, prüfen, empfangen und archivieren.",
@@ -10,7 +11,8 @@
   "theme_color": "#102033",
   "icons": [
     { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     { "name": "E-Rechnung prüfen", "url": "/check.html" }

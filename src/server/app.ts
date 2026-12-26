@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { officialValidatorReady } from "../validation/official.js";
 import { SessionStore } from "../tenant/sessions.js";
-import { TenantStore } from "../tenant/store.js";
+import { RefusedError, TenantStore } from "../tenant/store.js";
 import { AttemptLimiter } from "../access/limiter.js";
 import type { AppContext } from "./context.js";
 import type { Extension } from "./extension.js";
@@ -50,6 +50,7 @@ export async function buildApp(store: TenantStore, sessions = new SessionStore()
 
   app.setErrorHandler((error, _request, reply) => {
     const message = error instanceof Error ? error.message : "Request failed.";
+    if (error instanceof RefusedError) return reply.code(error.httpStatus).send({ error: message });
     const status = message.includes("not found") || message.includes("Sign in") ? 404 : 400;
     reply.code(message.startsWith("Too many") ? 429 : message.includes("Sign in") ? 401 : status).send({ error: message });
   });

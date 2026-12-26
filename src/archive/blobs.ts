@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // Archived files are stored once, under the SHA-256 of their content.
@@ -7,6 +7,7 @@ import path from "node:path";
 export class BlobStore {
   private readonly memory = new Map<string, Buffer>();
   onPut?: (sha: string, content: Buffer) => void;
+  onRemove?: (sha: string) => void;
 
   constructor(private readonly dir?: string) {
     if (dir) mkdirSync(dir, { recursive: true });
@@ -41,6 +42,15 @@ export class BlobStore {
     } catch {
       return undefined;
     }
+  }
+
+  // Takes a file out for good. The caller has made sure that no record names it any more.
+  remove(sha: string): boolean {
+    if (!this.has(sha)) return false;
+    if (this.dir) rmSync(path.join(this.dir, sha), { force: true });
+    else this.memory.delete(sha);
+    this.onRemove?.(sha);
+    return true;
   }
 
   keys(): string[] {

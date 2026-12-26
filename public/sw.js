@@ -1,6 +1,6 @@
 // A small helper for the home screen app: the shell (page, styles, scripts, fonts, logo) opens without a network.
 // Data is never kept here. Every request for invoices goes to the server, and fails honestly when offline.
-const SHELL = "belegvia-shell-v5";
+const SHELL = "belegvia-shell-v6";
 const FILES = ["/", "/app.css", "/app.js", "/more.js", "/i18n.js", "/lang-en.js", "/brand/logo.svg", "/brand/mark.svg", "/brand/mark-on-dark.svg", "/favicon.svg"];
 
 self.addEventListener("install", (event) => {

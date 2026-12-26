@@ -22,7 +22,7 @@ function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
     currency: "EUR",
     profile: "en16931",
     seller: { name: "Lieferant GmbH", street: "Markt 1", postcode: "40213", city: "Duesseldorf", country: "DE", vatId: "DE123456789", email: "a@lieferant.example", phone: "0211123456", contactName: "Max" },
-    buyer: { name: "Firma A", street: "Weg 2", postcode: "10115", city: "Berlin", country: "DE", email: "k@firma-a.de" },
+    buyer: { name: "Firma A", street: "Weg 2", postcode: "10115", city: "Berlin", country: "DE", email: "k@firma-a.example" },
     lines: [{ id: "1", name: "Beratung", quantity: 10, unit: "HUR", netPrice: 100, vatRate: 19 }],
     iban: "DE89370400440532013000",
     bic: "COBADEFFXXX",
@@ -35,7 +35,7 @@ function invoice(number: string, extra: Partial<Invoice> = {}): Invoice {
 async function start() {
   const store = new TenantStore();
   const app = await buildApp(store);
-  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.de", password: "secret-a" } });
+  const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Firma A", email: "a@firma-a.example", password: "secret-a" } });
   const headers = { authorization: `Bearer ${created.json().token}` };
   await readyCompany(app, headers);
   return { app, headers, store };

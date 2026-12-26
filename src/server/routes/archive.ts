@@ -24,6 +24,7 @@ export function registerArchiveRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post("/import/csv", async (request) => {
     const session = sessionFrom(ctx, request);
+    ctx.store.assertRole(session, ["owner", "creator"]);
     const body = request.body as { csv?: string } | string;
     const csv = typeof body === "string" ? body : body.csv;
     if (!csv) throw new Error("CSV content is required.");

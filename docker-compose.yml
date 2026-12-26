@@ -6,6 +6,10 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://belegvia:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/belegvia
+      # The app is published on 127.0.0.1 only, so every request comes through a reverse proxy.
+      # With TRUST_PROXY=1 the login limit counts the real caller and not the proxy. Set TRUST_PROXY=0 in .env
+      # only if the port is opened to the network directly.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

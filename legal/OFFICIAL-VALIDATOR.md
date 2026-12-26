@@ -11,7 +11,7 @@ The product runs the KoSIT validator on every stored invoice XML.
   https://github.com/ConnectingEurope/eInvoicing-EN16931
 - Saxon-HE, bundled in the validator program: Mozilla Public License 2.0
 
-The validator files are installed into `.pipeline/` and are not part of our
-own proprietary source code. They are not modified.
+The validator files are installed into `.pipeline/` and are not part of the
+source code in this repository. They are not modified.
 
 This note is not a lawyer's opinion.

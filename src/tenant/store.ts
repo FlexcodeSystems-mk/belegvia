@@ -325,6 +325,15 @@ export function emailConfirmationRequired(): boolean {
   return process.env.REQUIRE_EMAIL_CONFIRMATION === "1";
 }
 
+// A refusal that is answered with its own status code instead of the general 400.
+export class RefusedError extends Error {
+  readonly httpStatus: number;
+  constructor(message: string, httpStatus: number) {
+    super(message);
+    this.httpStatus = httpStatus;
+  }
+}
+
 export type Snapshot = {
   tenants: Tenant[];
   users: User[];
@@ -388,10 +397,33 @@ export class TenantStore {
     if (dataDir) this.load();
   }
 
+  // The files this company attached to its own invoices, by hash. Only invoices count: there the hash was
+  // worked out from the content on this server and not taken from the request.
+  protected ownAttachmentHashes(tenantId: string): Set<string> {
+    const hashes = new Set<string>();
+    const collect = (list: InvoiceAttachment[] | undefined) => {
+      for (const attachment of list ?? []) if (attachment.sha256) hashes.add(attachment.sha256);
+    };
+    for (const item of this.invoices.values()) if (item.tenantId === tenantId) collect(item.invoice.attachments);
+    return hashes;
+  }
+
+  // Files are stored once for all companies, under the hash of their content. An invoice may name a file by its
+  // hash alone only when this company attached that file before. Otherwise a hash would open another company's file.
+  assertOwnAttachments(actor: Session, list: InvoiceAttachment[] | undefined) {
+    const byHash = (Array.isArray(list) ? list : []).filter((attachment) => attachment && !attachment.data);
+    if (!byHash.length) return;
+    const own = this.ownAttachmentHashes(actor.tenantId);
+    for (const attachment of byHash) {
+      if (!attachment.sha256 || !own.has(attachment.sha256)) throw new Error(`Attachment ${attachment.name} has no content.`);
+    }
+  }
+
   // Moves attached files into the archive. The invoice keeps name, type, size and hash only.
-  protected keepAttachments(list: InvoiceAttachment[] | undefined): InvoiceAttachment[] | undefined {
+  protected keepAttachments(actor: Session, list: InvoiceAttachment[] | undefined): InvoiceAttachment[] | undefined {
     if (!list?.length) return undefined;
     if (list.length > ATTACHMENT_MAX_COUNT) throw new Error(`At most ${ATTACHMENT_MAX_COUNT} attachments per invoice.`);
+    this.assertOwnAttachments(actor, list);
     return list.map((attachment) => {
       if (!attachment.data) {
         if (!attachment.sha256 || !this.blobs.has(attachment.sha256)) throw new Error(`Attachment ${attachment.name} has no content.`);
@@ -594,6 +626,11 @@ export class TenantStore {
     return {};
   }
 
+  // Days of the free trial a new company gets; the free edition has none.
+  trialLength(): number | undefined {
+    return undefined;
+  }
+
   createTenant(name: string, ownerEmail: string, password?: string): Session {
     if (!this.signupOpen()) throw new Error("Company sign-up is closed. Ask the company owner for an invitation.");
     if (this.tenants.size >= this.companyLimit) throw new Error("This edition serves one company.");
@@ -757,7 +794,7 @@ export class TenantStore {
     user.passwordHash = hashPassword(password);
     this.resets.delete(reset.tokenHash);
     this.persist();
-    return { ok: true };
+    return { ok: true, userId: user.id };
   }
 
   addUser(actor: Session, email: string, role: Role, password?: string): Session {
@@ -1057,7 +1094,7 @@ export class TenantStore {
     extra?: Partial<Pick<StoredInvoice, "status" | "direction" | "format">> & { original?: OriginalInput },
   ): Promise<StoredInvoice> {
     const prepared = normalizeInvoice(invoice);
-    prepared.attachments = this.keepAttachments(prepared.attachments);
+    prepared.attachments = this.keepAttachments(actor, prepared.attachments);
     const stored: StoredInvoice = {
       id: randomUUID(),
       tenantId: actor.tenantId,
@@ -1138,7 +1175,7 @@ export class TenantStore {
       }
     }
     const prepared = normalizeInvoice(invoice);
-    prepared.attachments = this.keepAttachments(prepared.attachments);
+    prepared.attachments = this.keepAttachments(actor, prepared.attachments);
     stored.invoice = prepared;
     stored.xml = xml;
     await this.applyChecks(actor, stored);
@@ -1274,6 +1311,8 @@ export class TenantStore {
   // Fills in what every outgoing invoice of this company needs from the company settings.
   completeSeller(actor: Session, invoice: Invoice): Invoice {
     const profile = this.requireTenant(actor.tenantId).profile ?? {};
+    // Every invoice a user sends in passes here before it is written as XML or a PDF.
+    this.assertOwnAttachments(actor, invoice?.attachments);
     if (!invoice?.seller) return invoice;
     return {
       ...invoice,
@@ -1317,6 +1356,7 @@ export class TenantStore {
     this.requireRole(actor, ["owner", "creator", "approver"]);
     const stored = this.getInvoice(actor, invoiceId);
     if (stored.status !== "needs_confirmation") throw new Error("This invoice is not waiting for confirmation.");
+    this.assertOwnAttachments(actor, invoice?.attachments);
     stored.invoice = normalizeInvoice(invoice);
     stored.xml = xml;
     await this.applyChecks(actor, stored);
@@ -1442,6 +1482,7 @@ export class TenantStore {
     this.requireRole(actor, ["owner", "creator"]);
     const existing = id ? this.quotes.get(id) : undefined;
     if (id && (!existing || existing.tenantId !== actor.tenantId)) throw new Error("Quote not found.");
+    this.assertOwnAttachments(actor, invoice?.attachments);
     const quote: QuoteRecord = {
       id: existing?.id ?? randomUUID(),
       tenantId: actor.tenantId,
@@ -2109,7 +2150,12 @@ export class TenantStore {
   setModuleFlags(actor: Session, input: Partial<ModuleFlags>) {
     this.requireRole(actor, ["owner"]);
     const tenant = this.requireTenant(actor.tenantId);
-    tenant.modules = { ...this.moduleFlags(actor), ...input };
+    // Only the known switches are kept, and only as yes or no.
+    const next = this.moduleFlags(actor);
+    for (const key of Object.keys(next) as (keyof ModuleFlags)[]) {
+      if (typeof input?.[key] === "boolean") next[key] = input[key];
+    }
+    tenant.modules = next;
     this.persist();
     return tenant.modules;
   }

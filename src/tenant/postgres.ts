@@ -111,6 +111,13 @@ export async function connectPostgres(
   store.blobs.onPut = (sha, content) => {
     void putBlob(sha, content);
   };
+  store.blobs.onRemove = (sha) => {
+    known.delete(sha);
+    client.query("delete from archive_blobs where sha256 = $1", [sha]).catch((error: unknown) => {
+      failed = error;
+      console.error("Archive file was not removed from the database:", error);
+    });
+  };
 
   // Every record of the current state with its key, tenant and text.
   const currentRecords = () => {

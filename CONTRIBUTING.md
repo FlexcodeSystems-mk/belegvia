@@ -14,4 +14,4 @@ To make that possible, each contributor confirms in the pull request:
 > I wrote this contribution myself or have the right to submit it. I license it to the project maintainers under the
 > LGPL, version 3, and I also grant them the right to use and license it under other terms.
 
-This wording is a placeholder. The maintainers will replace it with a reviewed contributor agreement.
+The maintainer is Codentia Technologies LLC, Cairo, Egypt. A pull request without this statement is not merged.

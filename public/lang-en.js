@@ -3,6 +3,13 @@
 window.KB_EN = {
   exact: {
     "Herunterladen": "Download",
+    "7 Tage kostenlos testen. Keine Zahlungsdaten nötig.": "Try it free for 7 days. No payment details needed.",
+    "Belegvia als App auf diesem Gerät installieren.": "Install Belegvia as an app on this device.",
+    "Installieren": "Install",
+    "Später": "Later",
+    "Schließen": "Close",
+    "App installieren": "Install the app",
+    "Als App nutzen: unten auf Teilen tippen, dann \u201EZum Home-Bildschirm\u201C.": "Use it as an app: tap Share, then \u201CAdd to Home Screen\u201D.",
     "Zeiten": "Hours",
     "Bestellungen": "Purchase orders",
     "Preislisten": "Price lists",
@@ -311,6 +318,7 @@ window.KB_EN = {
     "Firmenkonto": "Company account",
     "Firmenkonto, SEPA und Kontoauszüge.": "Company account, SEPA and bank statements.",
     "Firmenname": "Company name",
+    "Einrichtungscode": "Setup code",
     "Firmenpostfach": "Company mailbox",
     "Firmensicherung laden": "Download company backup",
     "Forderungen": "Receivables",
@@ -596,6 +604,7 @@ window.KB_EN = {
   },
   patterns: [
     ["{} ausgewählt", "$1 selected"],
+    ["{} Tage kostenlos testen. Keine Zahlungsdaten nötig.", "Try it free for $1 days. No payment details needed."],
     ["{} auswählen", "Select $1"],
     ["{} · fällig {}", "$1 · due $2"],
     ["Alle {} Angaben vorhanden", "All $1 details present"],

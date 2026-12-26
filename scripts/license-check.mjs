@@ -90,8 +90,22 @@ function walk(dir, found) {
   }
 }
 
-const packages = [];
-walk(modulesDir, packages);
+// Only what the project installs is checked: the packages named in package-lock.json. A package someone
+// added by hand for a local check (npm install --no-save, shown as "extraneous" by npm ls) is no part of
+// the product and is neither checked nor listed. Without a lock file every installed package is checked.
+function lockedDirs() {
+  const lockPath = path.join(root, "package-lock.json");
+  if (!fs.existsSync(lockPath)) return undefined;
+  const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+  if (!lock.packages) return undefined;
+  return new Set(Object.keys(lock.packages).filter((key) => key.startsWith("node_modules/")).map((key) => path.join(root, key)));
+}
+
+const installed = [];
+walk(modulesDir, installed);
+const locked = lockedDirs();
+const packages = locked ? installed.filter((pkg) => locked.has(pkg.dir)) : installed;
+const extraneous = locked ? installed.filter((pkg) => !locked.has(pkg.dir)) : [];
 
 const failures = [];
 for (const pkg of packages) {
@@ -122,3 +136,6 @@ if (failures.length) {
 }
 
 console.log(`Licence check passed for ${packages.length} packages.`);
+if (extraneous.length) {
+  console.log(`Not checked, because package-lock.json does not name them: ${extraneous.map((pkg) => `${pkg.name}@${pkg.version} (${pkg.license || "no licence"})`).join(", ")}.`);
+}

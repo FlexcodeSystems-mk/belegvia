@@ -24,6 +24,13 @@ function invoiceMailText(invoice: Invoice) {
   ].filter((line, index, lines) => line || lines[index - 1]).join("\n");
 }
 
+// An invoice number as part of a file name in a download header: letters, digits, dot, dash and underscore only.
+// A received invoice carries whatever number the supplier wrote.
+export function fileNamePart(value: string | undefined, fallback: string): string {
+  const clean = String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+  return clean || fallback.replace(/[^A-Za-z0-9._-]+/g, "_");
+}
+
 export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/invoices", async (request) => {
     const session = sessionFrom(ctx, request);
@@ -39,9 +46,10 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // The check light of the entry form: the findings for what is typed, nothing is saved.
   app.post("/invoices/check", async (request) => {
+    const session = sessionFrom(ctx, request);
     const body = request.body as { invoice?: Invoice; id?: string; official?: boolean };
     if (!body?.invoice) throw new Error("An invoice is required.");
-    return ctx.store.checkDraft(sessionFrom(ctx, request), body.invoice, body.id, body.official === true);
+    return ctx.store.checkDraft(session, body.invoice, body.id, body.official === true);
   });
 
   app.post("/invoices/preview", async (request, reply) => {
@@ -79,9 +87,10 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/inbox", async (request) => ctx.store.inbox(sessionFrom(ctx, request)));
 
   app.post("/invoices/bulk/approve", async (request) => {
-    const ids = (request.body as { ids?: unknown }).ids;
+    const session = sessionFrom(ctx, request);
+    const ids = (request.body as { ids?: unknown } | undefined)?.ids;
     if (!Array.isArray(ids) || !ids.length) throw new Error("Choose at least one invoice.");
-    return ctx.store.bulkApprove(sessionFrom(ctx, request), ids.map(String));
+    return ctx.store.bulkApprove(session, ids.map(String));
   });
 
   app.post("/invoices/:id/notes", async (request) => {
@@ -232,7 +241,7 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
     const xml = convertInvoiceXml(source, format, query.profile);
     reply.header("content-type", "application/xml; charset=utf-8");
     const suffix = query.profile === "xrechnung" ? "-xrechnung" : "";
-    reply.header("content-disposition", `attachment; filename="${stored.invoice.number || stored.id}${suffix}.xml"`);
+    reply.header("content-disposition", `attachment; filename="${fileNamePart(stored.invoice.number, stored.id)}${suffix}.xml"`);
     return xml;
   });
 
@@ -240,7 +249,7 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
     const stored = ctx.store.getInvoice(sessionFrom(ctx, request), (request.params as { id: string }).id);
     const pdf = await writeInvoicePdf(stored.invoice, stored.xml || writeInvoiceXml(stored.invoice, "cii"), ctx.store.documentInfo(sessionFrom(ctx, request)));
     reply.header("content-type", "application/pdf");
-    reply.header("content-disposition", `${(request.query as { inline?: string }).inline === "1" ? "inline" : "attachment"}; filename="${stored.invoice.number || stored.id}.pdf"`);
+    reply.header("content-disposition", `${(request.query as { inline?: string }).inline === "1" ? "inline" : "attachment"}; filename="${fileNamePart(stored.invoice.number, stored.id)}.pdf"`);
     return pdf;
   });
 
@@ -248,7 +257,7 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/invoices/:id/original", async (request, reply) => {
     const original = ctx.store.originalFile(sessionFrom(ctx, request), (request.params as { id: string }).id);
     reply.header("content-type", original.mime === "application/pdf" ? "application/pdf" : "application/octet-stream");
-    reply.header("content-disposition", `attachment; filename="${original.name.replace(/"/g, "")}"`);
+    reply.header("content-disposition", `attachment; filename="${fileNamePart(original.name, "original")}"`);
     return original.content;
   });
 
@@ -256,13 +265,14 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
     const stored = ctx.store.getInvoice(sessionFrom(ctx, request), (request.params as { id: string }).id);
     if ((request.query as { format?: string }).format === "png") {
       reply.header("content-type", "image/png");
-      reply.header("content-disposition", `attachment; filename="${stored.invoice.number || stored.id}-girocode.png"`);
+      reply.header("content-disposition", `attachment; filename="${fileNamePart(stored.invoice.number, stored.id)}-girocode.png"`);
       return giroCodePng(stored.invoice);
     }
     return { payload: giroCodePayload(stored.invoice) };
   });
 
-  app.delete("/invoices/:id", async () => {
+  app.delete("/invoices/:id", async (request) => {
+    sessionFrom(ctx, request);
     throw new Error("Invoices cannot be deleted.");
   });
 }

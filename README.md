@@ -105,16 +105,36 @@ Back up the whole `data/` folder. If `state.json` is damaged, the app refuses to
 - A final invoice lists each partial payment with its net and tax share. Have your tax adviser confirm the layout for your case.
 - Accessibility: an automated scan finds no problems. No test with a screen reader was made.
 - You are responsible for your tax and archive duties. This software is a tool, not tax advice.
+- A server with `NODE_ENV=production` belongs behind a reverse proxy that serves HTTPS.
+
+## Responsibility and liability
+
+You run this software yourself, on your own responsibility. The people who publish it do not operate your server,
+do not see your data and do not check your invoices. In particular you are responsible for:
+
+- the content, the tax treatment and the timely sending of every invoice, also when a check in the software reports no error
+- meeting the rules that apply to you (e-invoice duty, VAT, bookkeeping, retention periods, data protection)
+- security, updates, access rights and backups of your installation
+
+The software is provided "as is", free of charge and without any warranty. To the extent permitted by law,
+Codentia Technologies LLC and the contributors are not liable for any damage from the use of the software or from not
+being able to use it, including wrong or rejected invoices, tax claims, penalties, lost data and lost profit.
+Liability that the law does not allow to be excluded, for example for intent, stays unaffected.
+Sections 15 to 17 of the GNU General Public License, version 3, which are part of the licence, apply.
+
+A passed check, also by the official KoSIT validator, says that a file follows the technical rules. It does not say that
+the invoice is correct for tax purposes. When in doubt, ask a tax adviser.
 
 ## Licence
 
-Copyright (C) 2026 COPYRIGHT HOLDER (replace with the company name before publishing).
+Copyright (C) 2026 Codentia Technologies LLC, Cairo, Egypt.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU Lesser General Public License, version 3, as published by the Free Software Foundation.
 It comes without any warranty. See `LICENSE`.
 
-If you run a changed version as a service for others, the licence requires you to offer them your changed source code.
+If you pass on the program or a changed version of it, the licence requires you to pass on the source code of the
+Belegvia parts under the same licence. Running it on your own server, also for others, does not trigger that duty.
 
 Third-party parts keep their own licences. See `legal/` and `THIRD-PARTY-NOTICES.txt` (written by `npm run license-check`).
 The official validator and its rule sets are downloaded at install time and are not part of this repository.
