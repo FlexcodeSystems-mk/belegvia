@@ -1,10 +1,12 @@
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type { AttemptLimiter } from "../access/limiter.js";
 import { SessionStore } from "../tenant/sessions.js";
 import type { Session, StoredInvoice, TenantStore } from "../tenant/store.js";
 
 // Places where an add-on can plug in. The free edition leaves all of them empty.
 export type AppHooks = {
+  // Sees every request first. An answer sent here ends the request.
+  onRequest?: (request: FastifyRequest, reply: FastifyReply) => unknown;
   // Turns a token that is not a sign-in (for example an API key) into a session.
   resolveToken?: (token: string) => Session | undefined;
   // Tells other systems that something happened.

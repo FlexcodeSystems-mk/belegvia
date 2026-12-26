@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { setting } from "../settings.js";
 
 export async function sendInvoiceMail(input: {
   to: string;
@@ -8,22 +9,22 @@ export async function sendInvoiceMail(input: {
   pdf: Buffer;
   number: string;
 }): Promise<{ sent: boolean; reason?: string }> {
-  const host = process.env.SMTP_HOST;
+  const host = setting("SMTP_HOST");
   if (!host) {
     return { sent: false, reason: "SMTP is not configured. The invoice is marked sent and can be downloaded." };
   }
 
   const transporter = nodemailer.createTransport({
     host,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === "1",
-    auth: process.env.SMTP_USER
-      ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? "" }
+    port: Number(setting("SMTP_PORT") ?? 587),
+    secure: setting("SMTP_SECURE") === "1",
+    auth: setting("SMTP_USER")
+      ? { user: setting("SMTP_USER"), pass: setting("SMTP_PASS") ?? "" }
       : undefined,
   });
 
   await transporter.sendMail({
-    from: process.env.SMTP_FROM ?? "invoices@localhost",
+    from: setting("SMTP_FROM") ?? "invoices@localhost",
     to: input.to,
     subject: input.subject,
     text: input.text,

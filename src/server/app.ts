@@ -23,6 +23,11 @@ import { registerPublicCheckRoutes } from "./routes/public-check.js";
 export async function buildApp(store: TenantStore, sessions = new SessionStore(), extension?: Extension) {
   // Behind a proxy, set TRUST_PROXY=1 so the login limit sees the real caller address.
   const app = Fastify({ trustProxy: process.env.TRUST_PROXY === "1", bodyLimit: 12 * 1024 * 1024 });
+  const hooks: AppContext["hooks"] = {};
+  app.addHook("onRequest", async (request, reply) => {
+    if (hooks.onRequest) await hooks.onRequest(request, reply);
+    return reply.sent ? reply : undefined;
+  });
   // Every route is noted as it is added, so the API description can be written from the real list.
   const routeList: { method: string; url: string }[] = [];
   app.addHook("onRoute", (route) => {
@@ -77,7 +82,7 @@ export async function buildApp(store: TenantStore, sessions = new SessionStore()
     store,
     sessions,
     limiter: new AttemptLimiter(),
-    hooks: {},
+    hooks,
     edition: { name: extension ? "enterprise" : "community", features: extension?.features ?? [] },
   };
   registerAuthRoutes(app, ctx);

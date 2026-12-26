@@ -93,6 +93,8 @@ export async function connectPostgres(
   }
 
   let failed: unknown;
+  let savedAt: string | undefined;
+  store.storageStatus = () => ({ kind: "postgresql", savedAt, error: failed ? (failed instanceof Error ? failed.message : "The last save failed.") : undefined });
   const putBlob = async (sha: string, content: Buffer) => {
     if (known.has(sha)) return;
     known.add(sha);
@@ -195,6 +197,7 @@ export async function connectPostgres(
           try {
             await write();
             failed = undefined;
+            savedAt = new Date().toISOString();
           } catch (error) {
             failed = error;
             console.error("State was not written to the database:", error);

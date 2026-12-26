@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { effectiveSettings } from "../settings.js";
 import { officialValidatorReady } from "../validation/official.js";
 
 // What is checked before the server goes live. A blocker means: do not open it to users yet.
@@ -8,7 +9,7 @@ export type PreflightItem = { level: "ok" | "warning" | "blocker"; id: string; t
 
 type Env = Record<string, string | undefined>;
 
-export function corePreflight(env: Env = process.env, root = process.cwd()): PreflightItem[] {
+export function corePreflight(env: Env = effectiveSettings(), root = process.cwd()): PreflightItem[] {
   const items: PreflightItem[] = [];
   const add = (level: PreflightItem["level"], id: string, text: string) => items.push({ level, id, text });
   const production = env.NODE_ENV === "production";

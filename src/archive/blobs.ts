@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // Archived files are stored once, under the SHA-256 of their content.
@@ -56,6 +56,14 @@ export class BlobStore {
   keys(): string[] {
     if (!this.dir) return [...this.memory.keys()];
     return readdirSync(this.dir).filter((name) => /^[a-f0-9]{64}$/.test(name));
+  }
+
+  // How many files there are and the space they take.
+  usage(): { files: number; bytes: number } {
+    let bytes = 0;
+    const names = this.keys();
+    for (const name of names) bytes += this.dir ? (statSync(path.join(this.dir, name), { throwIfNoEntry: false })?.size ?? 0) : (this.memory.get(name)?.length ?? 0);
+    return { files: names.length, bytes };
   }
 
   private write(sha: string, buffer: Buffer) {

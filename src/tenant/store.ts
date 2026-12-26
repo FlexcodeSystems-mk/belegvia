@@ -1,4 +1,5 @@
 import { defaultSendingStatus } from "../mail/sending.js";
+import { setting } from "../settings.js";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { assess, repairNotes, type Assessment } from "../engine/assessment.js";
 import { secondOpinion, type SecondOpinion } from "../validation/second.js";
@@ -323,7 +324,7 @@ type ResetRecord = { tokenHash: string; userId: string; expiresAt: string; purpo
 
 // A hosted server sets REQUIRE_EMAIL_CONFIRMATION=1 so nobody can act under an address they do not own.
 export function emailConfirmationRequired(): boolean {
-  return process.env.REQUIRE_EMAIL_CONFIRMATION === "1";
+  return setting("REQUIRE_EMAIL_CONFIRMATION") === "1";
 }
 
 // Nobody can follow a link that was never sent. While the server has no mail service, new addresses are
@@ -395,6 +396,8 @@ export class TenantStore {
   protected readonly dataDir?: string;
   readonly blobs: BlobStore;
   onPersist?: () => void;
+  // Set by the storage behind this store: where the data goes and whether the last save worked.
+  storageStatus?: () => { kind: string; savedAt?: string; error?: string };
 
   constructor(dataDir?: string) {
     this.dataDir = dataDir;
@@ -1620,7 +1623,7 @@ export class TenantStore {
   setupStatus(actor: Session) {
     const tenant = this.requireTenant(actor.tenantId);
     const profile = tenant.profile ?? {};
-    const sendingReady = Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
+    const sendingReady = Boolean(setting("RESEND_API_KEY") || setting("SMTP_HOST"));
     const steps = [
       { id: "address", label: "Firmenanschrift", done: Boolean(profile.street && profile.postcode && profile.city && profile.country) },
       { id: "tax", label: "USt-IdNr. oder Steuernummer", done: Boolean(profile.vatId || profile.taxNumber) },
@@ -1640,7 +1643,7 @@ export class TenantStore {
       invoiceLimit: null,
       users: this.listUsers(actor).length,
       seatLimit: this.seatLimit,
-      sendingReady: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST),
+      sendingReady: Boolean(setting("RESEND_API_KEY") || setting("SMTP_HOST")),
     };
   }
 
