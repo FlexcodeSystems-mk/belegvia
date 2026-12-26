@@ -1,7 +1,9 @@
 <p align="center"><img src="assets/brand/logo-community.svg" alt="Belegvia Community" height="72"></p>
 
-<p align="center"><strong>Free, self-hosted e-invoicing for one company.</strong><br>
-Create, check, send, receive and archive XRechnung and ZUGFeRD on your own server.</p>
+<h1 align="center">Belegvia Community: open source e-invoicing for XRechnung and ZUGFeRD</h1>
+
+<p align="center"><strong>Free, self-hosted e-invoice software for one company.</strong><br>
+Create, check, send, receive and archive German e-invoices (EN 16931) on your own server.</p>
 
 <p align="center">
 <a href="LICENSE"><img alt="Licence: LGPL-3.0" src="https://img.shields.io/badge/licence-LGPL--3.0-0b5552"></a>
@@ -9,7 +11,7 @@ Create, check, send, receive and archive XRechnung and ZUGFeRD on your own serve
 <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-22%2B-0b5552">
 </p>
 
-<p align="center"><a href="https://belegvia.io/en/">Website</a> · <a href="#quick-start">Quick start</a> · <a href="SUPPORT.md">Support</a> · <a href="SECURITY.md">Security</a> · <a href="DISCLAIMER.md">Responsibility</a></p>
+<p align="center"><a href="https://belegvia.io/en/community/">Website</a> · <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#deutsch">Deutsch</a> · <a href="SUPPORT.md">Support</a> · <a href="SECURITY.md">Security</a> · <a href="DISCLAIMER.md">Responsibility</a></p>
 
 ![Overview of open items and turnover](docs/images/dashboard.webp)
 
@@ -101,14 +103,22 @@ Settings, all optional:
 
 ## Community and Cloud
 
-The hosted edition adds automation, team controls, integrations and operation:
-recurring invoices, reminders, bank import and SEPA files, DATEV export, Peppol, a company mailbox,
-a supplier portal, AI reading of plain PDFs, custom fields, API keys, webhooks, a sales pipeline, several companies,
-approval by mail link, a duplicate warning, an export for tax audits, a generated procedure documentation,
-a free seat for the tax adviser, inbox sorting, a monthly check report and a customer portal.
-None of that code is in this repository, neither on the server side nor in the browser files.
+| | Community | Cloud |
+|---|:---:|:---:|
+| XRechnung and ZUGFeRD, create and receive | ✓ | ✓ |
+| Official KoSIT check before sending | ✓ | ✓ |
+| Archive with a hash chain | ✓ | ✓ |
+| Number of invoices | no limit | see plans |
+| Users | up to 3 | see plans |
+| Runs on | your server | our server in Germany |
+| Updates and backup | you | included |
+| DATEV export, reminders, recurring invoices | | ✓ |
+| Bank import and SEPA files | | ✓ |
+| API keys, webhooks, approvals, several companies | | ✓ |
+| Price | free | [see prices](https://belegvia.io/en/pricing/) |
 
-Both editions use the same data format. A company can move its data to the hosted edition without conversion.
+None of the Cloud code is in this repository, neither on the server side nor in the browser files.
+Both editions use the same data format, so a company can move to the hosted edition without conversion.
 
 ## Before a server goes live
 
@@ -156,6 +166,13 @@ Whoever runs this software is responsible for it: for the invoices, the taxes, t
 backups. It is provided free of charge, "as is" and without any warranty. To the extent permitted by law,
 Codentia Technologies LLC and the contributors are not liable for damage from using it or from not being able to use it.
 It is a tool and gives no tax or legal advice. The full text is in [DISCLAIMER.md](DISCLAIMER.md).
+
+## Deutsch
+
+Belegvia Community ist eine kostenlose, quelloffene E-Rechnungssoftware für den eigenen Server. Sie erstellt, prüft,
+versendet, empfängt und archiviert XRechnung und ZUGFeRD für eine Firma mit bis zu drei Benutzern, ohne Rechnungslimit
+und ohne Ablaufdatum. Jede Rechnung läuft vor dem Versand durch den amtlichen KoSIT-Validator. Die Oberfläche gibt es auf
+Deutsch und Englisch. Mehr dazu: [belegvia.io/community](https://belegvia.io/community/).
 
 ## Contributing and support
 
