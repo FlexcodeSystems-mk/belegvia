@@ -70,14 +70,14 @@ async function sendByResend(input: OutgoingMail): Promise<SendResult> {
 }
 
 // A short text mail without attachments, for example the link to set a new password.
-export async function sendTextMail(input: { to: string; subject: string; text: string }): Promise<SendResult> {
+export async function sendTextMail(input: { to: string; subject: string; text: string; replyTo?: string }): Promise<SendResult> {
   if (setting("RESEND_API_KEY")) {
     const from = setting("RESEND_FROM") || setting("SMTP_FROM");
     if (!from) return { sent: false, provider: "resend", reason: "RESEND_FROM is missing." };
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${setting("RESEND_API_KEY")}`, "content-type": "application/json" },
-      body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text }),
+      body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text, reply_to: input.replyTo }),
     });
     const body = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
     return response.ok ? { sent: true, provider: "resend", id: body.id } : { sent: false, provider: "resend", reason: body.message };
@@ -90,7 +90,7 @@ export async function sendTextMail(input: { to: string; subject: string; text: s
       secure: setting("SMTP_SECURE") === "1",
       auth: setting("SMTP_USER") ? { user: setting("SMTP_USER"), pass: setting("SMTP_PASS") ?? "" } : undefined,
     });
-    await transporter.sendMail({ from: setting("SMTP_FROM") ?? "invoices@localhost", to: input.to, subject: input.subject, text: input.text });
+    await transporter.sendMail({ from: setting("SMTP_FROM") ?? "invoices@localhost", to: input.to, subject: input.subject, text: input.text, replyTo: input.replyTo });
     return { sent: true, provider: "smtp" };
   }
   return { sent: false, provider: "none", reason: "Standardversand is not configured." };

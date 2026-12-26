@@ -80,6 +80,7 @@
           <img class="brand-mark" src="/brand/mark-on-dark.svg" alt="" width="28" height="28" />
           <strong id="product-name">Belegvia</strong>
           <span id="company-name">Firma</span>
+          <button class="rail-toggle" id="rail-toggle" type="button" aria-label="Menü schmal oder breit" title="Menü schmal oder breit"></button>
         </div>
         <button class="nav-search" id="open-search" type="button">Suchen <span>Strg K</span></button>
         <nav class="nav" aria-label="Hauptmenü">
@@ -135,7 +136,18 @@
             <p id="view-subtitle">Offene Vorgänge und Beträge Ihrer Firma.</p>
           </div>
           <div class="top-actions">
-            <button class="primary" id="quick-create" type="button">Neue Rechnung</button>
+            <div class="split-btn" id="create-group">
+              <button class="primary" id="quick-create" type="button">Neue Rechnung</button>
+              <details class="menu create-menu">
+                <summary aria-label="Anderes anlegen" title="Anderes anlegen"></summary>
+                <div class="menu-list">
+                  <button class="menu-item" type="button" data-new="quotes">Neues Angebot</button>
+                  <button class="menu-item" type="button" data-new="customers">Neuer Kontakt</button>
+                  <button class="menu-item" type="button" data-new="products">Neues Produkt</button>
+                  <button class="menu-item" type="button" data-new="receive">Rechnung hochladen</button>
+                </div>
+              </details>
+            </div>
           </div>
         </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -198,6 +210,12 @@
               <option value="due">Fälligkeit</option>
               <option value="gross">Betrag</option>
             </select>
+            <select id="invoice-group" aria-label="Gruppieren">
+              <option value="">Nicht gruppiert</option>
+              <option value="party">Nach Kontakt</option>
+              <option value="status">Nach Status</option>
+              <option value="month">Nach Monat</option>
+            </select>
             <button class="ghost" id="toggle-columns" type="button">Spalten</button>
           </div>
           <div class="column-picks hidden" id="column-picks">
@@ -217,6 +235,7 @@
               <tbody id="invoice-list"></tbody>
             </table>
           </div>
+          <p class="list-total" id="invoice-total"></p>
         </section>
 
         <section id="view-detail" class="hidden">
@@ -688,10 +707,10 @@
 
     <dialog id="search-dialog">
       <form method="dialog" id="search-form">
-        <h2>Suchen</h2>
-        <label>Rechnung, Kontakt, Produkt oder Seite <input name="q" id="global-search" autocomplete="off" /></label>
-        <div id="search-results"></div>
-        <div class="top-actions"><button class="ghost" value="cancel" type="submit">Schließen</button></div>
+        <h2 class="sr-only">Suchen und ausführen</h2>
+        <input name="q" id="global-search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list" aria-label="Rechnung, Kontakt, Seite oder Aktion suchen" placeholder="Rechnung, Kontakt, Seite oder Aktion suchen" />
+        <div id="search-results" role="listbox" aria-label="Treffer"></div>
+        <div class="search-foot"><span class="search-keys"><kbd>↑</kbd> <kbd>↓</kbd> <span>wählen</span> <kbd>Enter</kbd> <span>öffnen</span> <kbd>Alt C</kbd> <span>neue Rechnung</span> <kbd>Alt P</kbd> <kbd>Alt N</kbd> <span>blättern</span> <kbd>/</kbd> <span>filtern</span></span><button class="ghost small" value="cancel" type="submit">Schließen</button></div>
       </form>
     </dialog>
     <dialog id="payment-dialog">
@@ -729,6 +748,7 @@
     </dialog>
     <script src="/lang-en.js"></script>
     <script src="/i18n.js"></script>
+    <script src="/workbench.js"></script>
     <script src="/app.js"></script>
     <script src="/more.js"></script>
   </body>

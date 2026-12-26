@@ -85,6 +85,7 @@ const actionLabel = {
   "second-check": "Zweitprüfung",
   "approval-requested": "Freigabe angefordert",
   note: "Notiz",
+  message: "Nachricht gesendet",
 };
 const stepLabel = { draft: "Entwurf", approved: "Freigegeben", sent: "Gesendet", paid: "Bezahlt", received: "Empfangen" };
 const classLabel = { format: "Formatfehler", content: "Inhaltsfehler", rule: "Geschäftsregelfehler" };
@@ -92,19 +93,6 @@ const relationLabel = { original: "Ursprungsrechnung", "follow-up": "Folgebeleg"
 const kindLabel = { invoice: "Rechnung", credit: "Gutschrift", correction: "Korrektur", partial: "Abschlagsrechnung" };
 
 // The result of all checks as one box: verdict, consequence, then each finding with its kind and the way to repair it.
-// On a phone the main action comes first and full width, the downloads fold under one button.
-function groupActionsForPhone(actions) {
-  if (!window.matchMedia("(max-width: 720px)").matches || actions.querySelector(".more-actions")) return;
-  const secondary = [...actions.querySelectorAll("button.ghost")];
-  if (secondary.length < 4) return;
-  const box = document.createElement("details");
-  box.className = "more-actions";
-  box.innerHTML = `<summary>Mehr: Dateien und weitere Schritte</summary><div class="top-actions"></div>`;
-  for (const button of secondary) box.lastElementChild.append(button);
-  actions.append(box);
-  actions.classList.add("phone-actions");
-}
-
 function assessmentHtml(result, options = {}) {
   const en = state.lang === "en";
   const tone = result.verdict === "ok" || result.verdict === "warnings" ? "ok" : result.verdict === "rule" ? "warn" : "bad";
@@ -267,6 +255,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.getElementById("invoice-search").addEventListener("input", renderInvoiceTable);
+document.getElementById("invoice-group").addEventListener("change", renderInvoiceTable);
 document.getElementById("contact-search").addEventListener("input", renderCustomers);
 document.getElementById("product-search").addEventListener("input", renderProducts);
 document.getElementById("invoice-filter").addEventListener("change", () => {
@@ -726,6 +715,7 @@ const moreViews = {};
 async function loadCompany() {
   const session = await api("/session");
   state.role = session.role;
+  state.userId = session.userId || "";
   state.company = session.company;
   state.setup = session.setup;
   state.emailPending = Boolean(session.emailPending) && !(state.confirmMessage && !state.confirmFailed);
@@ -793,7 +783,7 @@ async function renderDashboard() {
       <span>${item.month.slice(5)}</span>
     </div>`).join("");
   document.getElementById("dash-customers").innerHTML = summary.openCustomers.length
-    ? summary.openCustomers.map((item) => `<p>${escapeHtml(item.name)} · ${money(item.amount)}</p>`).join("")
+    ? summary.openCustomers.map((item) => `<p class="sum-row"><span data-keep-language>${escapeHtml(item.name)}</span><b>${money(item.amount)}</b></p>`).join("")
     : `<p class="muted">Keine offenen Forderungen.</p>`;
   for (const button of document.querySelectorAll("[data-dash]")) {
     button.addEventListener("click", async () => {
@@ -861,24 +851,29 @@ function renderInvoiceTable() {
     if (sort === "gross") return gross(b.invoice) - gross(a.invoice);
     return String(b.invoice.issueDate || "").localeCompare(String(a.invoice.issueDate || ""));
   });
+  state.recordOrder = rows.map((item) => item.id);
   const columns = state.listColumns;
   const labels = { date: "Datum", due: "Fällig", party: "Kunde", direction: "Richtung", status: "Status", gross: "Brutto" };
   document.getElementById("invoice-head").innerHTML = `<th class="pick-cell"><input type="checkbox" id="pick-all" aria-label="Alle auswählen" /></th><th>Nummer</th>${columns.map((column) => `<th>${labels[column]}</th>`).join("")}`;
   document.getElementById("invoice-list").innerHTML = rows.length
-    ? rows.map((item) => `
+    ? groupedRows(rows, columns.length + 2, (item) => `
       <tr class="clickable" data-id="${item.id}">
         <td class="pick-cell"><input type="checkbox" data-pick="${item.id}" aria-label="${escapeAttr(item.invoice.number || "Rechnung")} auswählen" /></td>
-        <td data-label="Nummer">${escapeHtml(item.invoice.number || "Ohne Nummer")}</td>
+        <td data-label="Nummer">${escapeHtml(item.invoice.number || "Ohne Nummer")}${cloud.activityMark?.(item) ?? ""}</td>
         ${columns.includes("date") ? `<td data-label="Datum">${escapeHtml(dateDe(item.invoice.issueDate))}</td>` : ""}
         ${columns.includes("due") ? `<td data-label="Fällig">${escapeHtml(dateDe(item.invoice.dueDate) || "-")}</td>` : ""}
         ${columns.includes("party") ? `<td data-label="Kunde">${escapeHtml(partyName(item))}</td>` : ""}
         ${columns.includes("direction") ? `<td data-label="Richtung">${item.direction === "incoming" ? "Eingang" : "Ausgang"}</td>` : ""}
         ${columns.includes("status") ? `<td data-label="Status">${badge(item)}</td>` : ""}
         ${columns.includes("gross") ? `<td data-label="Brutto">${money(gross(item.invoice))}</td>` : ""}
-      </tr>`).join("")
+      </tr>`)
     : `<tr><td colspan="7" class="empty">${state.listMode === "credits" ? "Keine Gutschrift passt zu dieser Suche." : state.listMode === "incoming" ? "Keine Eingangsrechnung passt zu dieser Suche." : "Keine Rechnung passt zu dieser Suche."} ${state.listMode === "sales" ? `<button class="ghost" type="button" data-empty-create>Neue Rechnung</button>` : ""}</td></tr>`;
   document.querySelector("[data-empty-create]")?.addEventListener("click", () => openCreate());
+  document.getElementById("invoice-total").innerHTML = rows.length
+    ? `<span>${rows.length} Belege</span><span>Offen: ${money(rows.reduce((sum, item) => sum + (isOpenMoney(item) ? openAmountOf(item) : 0), 0))}</span><strong>Summe: ${money(rows.reduce((sum, item) => sum + gross(item.invoice), 0))}</strong>`
+    : "";
   bindRows(document.getElementById("invoice-list"));
+  bindGroups();
   bindPicks();
 }
 
@@ -943,20 +938,46 @@ function bindRows(root) {
 }
 
 async function openDetail(id) {
+  const ticket = (state.detailTicket = (state.detailTicket || 0) + 1);
   const item = state.invoices.find((entry) => entry.id === id) || await api(`/invoices/${id}`);
+  const checked = Boolean(item.xml && item.xml.includes("<"));
+  const [readiness, record, assessment] = await Promise.all([
+    api(`/invoices/${item.id}/readiness`),
+    api(`/invoices/${item.id}/timeline`),
+    checked ? api(`/invoices/${item.id}/assessment`) : undefined,
+  ]);
+  // Someone who pages quickly through the records sees the last one, never a mix of two.
+  if (ticket !== state.detailTicket) return;
   await openView("detail");
+  document.getElementById("view-title").textContent = item.invoice.number || "Ohne Nummer";
+  document.getElementById("view-crumb").textContent = crumbFor("detail", item);
+  document.getElementById("view-subtitle").textContent = "";
   const errors = (item.findings || []).filter((finding) => finding.severity === "error");
   const warnings = (item.findings || []).filter((finding) => finding.severity === "warning");
+  const allDone = readiness.items.every((entry) => entry.done);
+  const customFields = state.customFields.filter((field) => field.object === "invoice");
+  const compare = assessment?.compare;
+  const second = assessment?.second;
   document.getElementById("invoice-detail").innerHTML = `
-    <div class="panel">
-      <div class="topbar">
+    <div class="record-bar">
+      <div class="top-actions detail-actions" id="detail-actions"></div>
+      <div class="pager" id="record-pager"></div>
+    </div>
+    <div class="record">
+      <div class="record-main">
+    <div class="panel record-sheet">
+      <div id="record-steps">
+        <ol class="steps" aria-label="Stand des Belegs">${record.steps.map((step) => `<li class="${step.done ? "done" : ""} ${step.current ? "current" : ""}"${step.current ? ' aria-current="step"' : ""}>${stepLabel[step.id] || step.id}</li>`).join("")}</ol>
+      </div>
+      <div class="record-head">
         <div>
-          <h2>${escapeHtml(item.invoice.number || "Ohne Nummer")}</h2>
-          <p class="muted">${escapeHtml(partyName(item))} · ${item.direction === "incoming" ? "Eingang" : "Ausgang"}</p>
+          <p class="muted">${item.direction === "incoming" ? "Eingangsrechnung von" : `${kindLabel[item.invoice.kind] || "Rechnung"} an`}</p>
+          <h2 data-keep-language>${escapeHtml(partyName(item))}</h2>
         </div>
         <div>${badge(item)}</div>
       </div>
-      <div id="record-steps"></div>
+      ${record.next.id !== "done" ? `<p class="next-step"><span>Nächster Schritt</span><strong>${escapeHtml(state.lang === "en" ? record.next.en : record.next.de)}</strong></p>` : ""}
+      <div class="stat-row" id="invoice-related"></div>
       <div class="grid-3 detail-facts">
         <div><span class="muted">Datum</span><strong>${escapeHtml(dateDe(item.invoice.issueDate))}</strong></div>
         <div><span class="muted">Fällig</span><strong>${escapeHtml(dateDe(item.invoice.dueDate) || "-")}</strong></div>
@@ -973,85 +994,55 @@ async function openDetail(id) {
       ${(item.pay?.attempts || []).some((attempt) => attempt.state === "accepted") && item.status !== "paid" ? `<p class="muted">Der Kunde hat über den Zahlungslink eine Überweisung bestätigt. Das Geld ist noch nicht als eingegangen gemeldet.</p>` : ""}
       ${item.rejection ? `<p class="status error">Zurückgewiesen am ${escapeHtml(dateDe(item.rejection.at))}: ${escapeHtml(item.rejection.reason)}${item.rejection.mailedTo ? ` (Antwort an ${escapeHtml(item.rejection.mailedTo)} gesendet)` : ""}</p>` : ""}
       <p class="muted">${item.official ? (item.official.accepted ? `Amtliche Prüfung angenommen${item.official.scenario ? ` · ${escapeHtml(item.official.scenario)}` : ""}.` : "Amtliche Prüfung abgelehnt.") : "Amtliche Prüfung noch nicht gelaufen."}</p>
-      <div id="invoice-readiness" class="check-list muted">E-Rechnung wird geprüft.</div>
-      <div id="invoice-custom" class="muted"></div>
-      <div id="invoice-assessment">
-        ${errors.length ? `<p class="status error">${errors.map((finding) => escapeHtml(state.lang === "en" ? finding.en : finding.de)).join("<br>")}</p>` : ""}
-        ${warnings.length ? `<p class="muted">${warnings.map((finding) => escapeHtml(state.lang === "en" ? finding.en : finding.de)).join("<br>")}</p>` : ""}
-      </div>
-      <div id="invoice-related"></div>
-      <div class="top-actions detail-actions" id="detail-actions"></div>
-      <div id="invoice-history" class="timeline muted"></div>
-    </div>
+      <div id="invoice-custom" class="muted">${customFields.map((field) => `<div>${escapeHtml(field.label)}: ${escapeHtml(item.custom?.[field.name] || "-")}</div>`).join("")}</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Pos.</th><th>Leistung</th><th>Menge</th><th>Preis</th><th>USt</th></tr></thead>
+        <thead><tr><th>Pos.</th><th>Leistung</th><th>Menge</th><th>Preis</th><th>USt</th><th>Netto</th></tr></thead>
         <tbody>
           ${(item.invoice.lines || []).map((line) => `<tr>
             <td>${escapeHtml(line.id)}</td><td>${escapeHtml(line.name)}</td>
-            <td>${line.quantity} ${escapeHtml(unitName(line.unit))}</td><td>${money(line.netPrice)}${line.discountPercent ? ` · ${line.discountPercent}% Rabatt` : ""}</td><td>${line.vatRate}% ${escapeHtml(line.vatCategory || "")}</td>
+            <td>${line.quantity} ${escapeHtml(unitName(line.unit))}</td><td>${money(line.netPrice)}${line.discountPercent ? ` · ${line.discountPercent}% Rabatt` : ""}</td><td>${line.vatRate}% ${escapeHtml(line.vatCategory || "")}</td><td>${money(lineNetValue(line))}</td>
           </tr>`).join("")}
         </tbody>
       </table>
     </div>
-  `;
-  const actions = document.getElementById("detail-actions");
-  addFile(actions, "XML", () => download(`/invoices/${item.id}/xml`));
-  addFile(actions, "XRechnung", () => download(`/invoices/${item.id}/xml?format=ubl&profile=xrechnung`));
-  addFile(actions, "PDF", () => download(`/invoices/${item.id}/pdf`));
-  if (item.invoice.iban) addFile(actions, "GiroCode", () => download(`/invoices/${item.id}/girocode?format=png`));
-  if (item.mail?.status) document.getElementById("invoice-detail").insertAdjacentHTML("beforeend", `<p class="muted">Versand: ${escapeHtml(item.mail.provider)} · ${escapeHtml(item.mail.status)}</p>`);
-  const readiness = await api(`/invoices/${item.id}/readiness`);
-  const allDone = readiness.items.every((entry) => entry.done);
-  document.getElementById("invoice-readiness").innerHTML = `<details class="fold" ${allDone ? "" : "open"}><summary><h2>Vollständigkeit</h2><span class="${allDone ? "fold-ok" : "fold-bad"}">${allDone ? `Alle ${readiness.items.length} Angaben vorhanden` : `${readiness.items.filter((entry) => !entry.done).length} Angabe(n) fehlen`}</span></summary><ul>${readiness.items.map((entry) => `<li class="${entry.done ? "done" : "missing"}"><span>${entry.done ? "Vollständig" : "Fehlt"}</span>${escapeHtml(entry.label)}</li>`).join("")}</ul></details>`;
-  const customFields = state.customFields.filter((field) => field.object === "invoice");
-  document.getElementById("invoice-custom").innerHTML = customFields.length
-    ? customFields.map((field) => `<div>${escapeHtml(field.label)}: ${escapeHtml(item.custom?.[field.name] || "-")}</div>`).join("")
-    : "";
-  const record = await api(`/invoices/${item.id}/timeline`);
-  const eventText = (action) => {
-    if (action.startsWith("payment:")) return `Zahlung ${money(Number(action.split(":")[2]))} gebucht`;
-    return actionLabel[action] || action;
-  };
-  document.getElementById("record-steps").innerHTML = `
-    <ol class="steps" aria-label="Stand des Belegs">${record.steps.map((step) => `<li class="${step.done ? "done" : ""} ${step.current ? "current" : ""}"${step.current ? ' aria-current="step"' : ""}>${stepLabel[step.id] || step.id}</li>`).join("")}</ol>
-    ${record.next.id !== "done" ? `<p class="next-step"><span>Nächster Schritt</span><strong>${escapeHtml(state.lang === "en" ? record.next.en : record.next.de)}</strong></p>` : ""}`;
-  document.getElementById("invoice-history").innerHTML = record.events.length
-    ? `<h2>Verlauf mit Nachweis</h2><ol>${record.events.map((entry) => `<li><time>${escapeHtml(dateDe(entry.at))} ${escapeHtml(entry.at.slice(11, 16))}</time><span>${escapeHtml(eventText(entry.action))}${entry.text ? `<q class="note-text">${escapeHtml(entry.text)}</q>` : ""}</span><em>${escapeHtml(entry.user)}</em>${entry.proof ? `<code title="Anfang der Prüfsumme dieses Eintrags in der Archivkette">${escapeHtml(entry.proof)}</code>` : ""}</li>`).join("")}</ol>`
-    : "";
-  if (state.role !== "viewer") {
-    document.getElementById("invoice-history").insertAdjacentHTML("beforeend", `<form id="note-form" class="note-form"><label for="note-text">Interne Notiz <span class="muted">(wird nie versendet)</span></label><div class="note-row"><input id="note-text" name="text" maxlength="2000" autocomplete="off" required /><button class="ghost" type="submit">Notiz speichern</button></div></form>`);
-    document.getElementById("note-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      await api(`/invoices/${item.id}/notes`, { method: "POST", body: { text: event.target.text.value } });
-      await refreshDetail(item.id, "Notiz gespeichert.");
-    });
-  }
-  const related = [...(record.origin ? [{ origin: true, kind: record.origin.kind, label: record.origin.label }] : []), ...record.related];
-  document.getElementById("invoice-related").innerHTML = related.length
-    ? `<p class="related"><span class="muted">Gehört zusammen:</span> ${related.map((entry) => entry.origin ? `<span class="badge">${entry.kind === "time" ? `Aus ${escapeHtml(entry.label || "")} Zeiteinträgen` : `Aus Angebot ${escapeHtml(entry.label || "")}`}</span>` : `<button type="button" class="ghost small" data-related="${escapeAttr(entry.id)}">${relationLabel[entry.relation] || entry.relation} ${escapeHtml(entry.number)}</button>`).join(" ")}</p>`
-    : "";
-  for (const button of document.querySelectorAll("#invoice-related [data-related]")) button.addEventListener("click", () => openDetail(button.dataset.related));
-  if (item.xml && item.xml.includes("<")) {
-    const assessment = await api(`/invoices/${item.id}/assessment`);
-    const compare = assessment.compare;
-    const second = assessment.second;
-    document.getElementById("invoice-assessment").innerHTML = `<h2 class="section-title">Prüfergebnis</h2>${assessmentHtml(assessment)}
+    </div>
+    <div class="panel">
+      <div id="invoice-assessment">${assessment ? `<h2 class="section-title">Prüfergebnis</h2>${assessmentHtml(assessment)}
       <ul class="check-facts">
         <li>Amtliche Prüfung (KoSIT): ${item.official ? (item.official.accepted ? "bestanden" : "nicht bestanden") : "nicht gelaufen"}</li>
         ${compare ? `<li>PDF gegen Datensatz: ${!compare.readable ? "PDF-Seite nicht lesbar, kein Abgleich" : compare.checked.every((entry) => entry.found) ? `${compare.checked.length} Werte geprüft, keine Abweichung` : `${compare.checked.filter((entry) => !entry.found).length} abweichende Werte`}</li>` : ""}
         ${second ? `<li>Zweitprüfung (${escapeHtml(second.tool)} ${escapeHtml(second.version || "")}): ${second.valid ? "gültig" : "ungültig"}</li>` : ""}
         ${record.order ? `<li>Bestellung ${escapeHtml(record.order.number)}: ${record.order.state === "matched" ? "passt zur Bestellung" : record.order.state === "differs" ? `${money(record.order.difference)} netto mehr berechnet als bestellt` : "nicht erfasst"}</li>` : ""}
-      </ul>`;
+      </ul>` : `
+        ${errors.length ? `<p class="status error">${errors.map((finding) => escapeHtml(state.lang === "en" ? finding.en : finding.de)).join("<br>")}</p>` : ""}
+        ${warnings.length ? `<p class="muted">${warnings.map((finding) => escapeHtml(state.lang === "en" ? finding.en : finding.de)).join("<br>")}</p>` : ""}`}
+      </div>
+      <div id="invoice-readiness" class="check-list muted"><details class="fold" ${allDone ? "" : "open"}><summary><h2>Vollständigkeit</h2><span class="${allDone ? "fold-ok" : "fold-bad"}">${allDone ? `Alle ${readiness.items.length} Angaben vorhanden` : `${readiness.items.filter((entry) => !entry.done).length} Angabe(n) fehlen`}</span></summary><ul>${readiness.items.map((entry) => `<li class="${entry.done ? "done" : "missing"}"><span>${entry.done ? "Vollständig" : "Fehlt"}</span>${escapeHtml(entry.label)}</li>`).join("")}</ul></details></div>
+      ${item.mail?.status ? `<p class="muted">${item.mail.status === "sent" ? "Per E-Mail gesendet." : "Nicht per E-Mail gesendet."}</p>` : ""}
+    </div>
+      </div>
+      <aside class="panel chatter" id="invoice-history" aria-label="Verlauf und Nachrichten"></aside>
+    </div>
+  `;
+  const actions = document.getElementById("detail-actions");
+  for (const table of document.querySelectorAll("#invoice-detail table")) labelTable(table);
+  renderPager(item);
+  renderStats(item, record);
+  renderChatter(item, record);
+  addFile(actions, "PDF", () => download(`/invoices/${item.id}/pdf`));
+  addFile(actions, "XML", () => download(`/invoices/${item.id}/xml`));
+  addFile(actions, "XRechnung", () => download(`/invoices/${item.id}/xml?format=ubl&profile=xrechnung`));
+  if (item.invoice.iban) addFile(actions, "GiroCode", () => download(`/invoices/${item.id}/girocode?format=png`));
+  if (assessment) {
     addFile(actions, "Prüfnachweis", () => download(`/invoices/${item.id}/certificate${state.lang === "en" ? "?lang=en" : ""}`));
     if (item.direction === "outgoing") addFile(actions, "Lieferschein", () => download(`/invoices/${item.id}/delivery-note`));
-    if (state.validator?.second && state.role !== "viewer") addButton(actions, "Zweitprüfung", "ghost", async () => {
+    if (state.validator?.second && state.role !== "viewer") addMore(actions, "Zweitprüfung", async () => {
       setStatus("Zweitprüfung läuft, das dauert einige Sekunden.");
       const result = await api(`/invoices/${item.id}/second-opinion`, { method: "POST", body: {} });
       await refreshDetail(item.id, result.valid ? "Zweitprüfung: gültig." : `Zweitprüfung: ${result.findings.length} Feststellung(en).`);
     });
   }
-  groupActionsForPhone(actions);
   for (const button of document.querySelectorAll("#invoice-detail [data-attachment]")) {
     button.addEventListener("click", () => download(`/invoices/${item.id}/attachments/${button.dataset.attachment}`));
   }
@@ -1068,25 +1059,25 @@ async function openDetail(id) {
       : "Rechnung als gesendet markiert. Standardversand ist nicht eingerichtet, die Datei kann heruntergeladen werden.";
     await refreshDetail(item.id, message);
   });
-  if (hasFeature("peppol") && canWrite() && item.status === "approved") addButton(actions, "Peppol", "ghost", async () => {
+  if (hasFeature("peppol") && canWrite() && item.status === "approved") addMore(actions, "Peppol", async () => {
     await api(`/invoices/${item.id}/peppol`, { method: "POST", body: {} });
     await refreshDetail(item.id, "Peppol-Versand ausgelöst.");
   });
   if (canWrite() && item.direction === "outgoing" && item.status !== "draft") {
-    addButton(actions, "Gutschrift", "ghost", async () => {
+    addMore(actions, "Gutschrift", async () => {
       await api(`/invoices/${item.id}/follow-up`, { method: "POST", body: { kind: "credit" } });
       await loadInvoices();
       await openView("list");
       setStatus("Gutschrift angelegt.");
     });
-    addButton(actions, "Korrektur", "ghost", async () => {
+    addMore(actions, "Korrektur", async () => {
       await api(`/invoices/${item.id}/follow-up`, { method: "POST", body: { kind: "correction" } });
       await loadInvoices();
       await openView("list");
       setStatus("Korrektur angelegt.");
     });
   }
-  if (canApprove() && ["approved", "sent", "received", "partial"].includes(item.status)) addButton(actions, "Zahlung buchen", "ghost", async () => {
+  if (canApprove() && ["approved", "sent", "received", "partial"].includes(item.status)) addButton(actions, "Zahlung buchen", record.next.id === "payment" ? "primary" : "ghost", async () => {
     const amount = await askPayment(openAmountOf(item));
     if (!amount) return;
     await api(`/invoices/${item.id}/paid`, { method: "POST", body: { amount } });
@@ -1108,7 +1099,7 @@ async function openDetail(id) {
     });
   }
   if (canWrite() && item.direction === "outgoing" && item.invoice.kind === "partial" && item.status !== "draft") {
-    addButton(actions, "Schlussrechnung", "ghost", async () => {
+    addMore(actions, "Schlussrechnung", async () => {
       const partials = state.invoices.filter((other) => other.direction === "outgoing" && other.invoice.kind === "partial" && other.status !== "draft" && other.invoice.buyer?.name === item.invoice.buyer?.name);
       const created = await api("/invoices/final", { method: "POST", body: { partialIds: partials.map((other) => other.id) } });
       await loadInvoices();
@@ -1938,8 +1929,9 @@ function canApprove() {
 function applyRole() {
   const write = state.role === "owner" || state.role === "creator";
   const owner = state.role === "owner";
-  const onCreate = state.view === "create" || state.view === "dashboard" || state.view === "list";
-  document.getElementById("quick-create").classList.toggle("hidden", !write || !onCreate);
+  const onCreate = !["create", "detail", "settings", "setup"].includes(state.view);
+  document.getElementById("create-group").classList.toggle("hidden", !write || !onCreate);
+  for (const button of document.querySelectorAll('[data-new="quotes"]')) button.classList.toggle("hidden", state.modules.quotes === false);
   for (const button of document.querySelectorAll('[data-view="quotes"], [data-view="recurring"]')) {
     button.classList.toggle("hidden", !write || state.modules[button.dataset.module] === false);
   }
@@ -1961,13 +1953,13 @@ function addDays(iso, days) {
   return date.toISOString().slice(0, 10);
 }
 
-// Files to download sit together in one small menu, so the steps that change the record stand out.
-function addFile(parent, label, onClick) {
-  let menu = parent.querySelector(":scope > details.menu");
+// Files to download sit together in one small menu, rarer steps in a second one, so the next step stands out.
+function addToMenu(parent, name, title, label, onClick) {
+  let menu = parent.querySelector(`:scope > details.menu-${name}`);
   if (!menu) {
     menu = document.createElement("details");
-    menu.className = "menu";
-    menu.innerHTML = `<summary>Herunterladen</summary><div class="menu-list"></div>`;
+    menu.className = `menu menu-${name}`;
+    menu.innerHTML = `<summary>${title}</summary><div class="menu-list"></div>`;
     parent.append(menu);
   }
   const button = document.createElement("button");
@@ -1980,6 +1972,8 @@ function addFile(parent, label, onClick) {
   });
   menu.lastElementChild.append(button);
 }
+const addFile = (parent, label, onClick) => addToMenu(parent, "files", "Herunterladen", label, onClick);
+const addMore = (parent, label, onClick) => addToMenu(parent, "more", "Mehr", label, onClick);
 document.addEventListener("click", (event) => {
   for (const menu of document.querySelectorAll("details.menu[open]")) if (!menu.contains(event.target)) menu.open = false;
 });
@@ -1988,11 +1982,13 @@ document.addEventListener("keydown", (event) => {
   for (const menu of document.querySelectorAll("details.menu[open]")) { menu.open = false; menu.querySelector("summary").focus(); }
 });
 
+const buttonIcons = { Bearbeiten: "pencil", Senden: "send", Freigeben: "check", "Zahlung buchen": "banknote", "PDF ansehen": "file", "Prüfen": "list-checks", "Zurückweisen": "x" };
 function addButton(parent, label, kind, onClick) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = kind;
   button.textContent = label;
+  if (buttonIcons[label]) button.dataset.icon = buttonIcons[label];
   button.addEventListener("click", async () => {
     try { await onClick(); } catch {}
   });
@@ -2153,6 +2149,12 @@ function germanError(message) {
     "At least one payment is required.": "Es gibt keine empfangene Rechnung für eine Überweisung.",
     "The invoice still has errors.": "Die Rechnung hat noch Fehler.",
     "Sign in required.": "Bitte anmelden.",
+    "Approve the invoice before writing to the customer.": "Bitte die Rechnung erst freigeben, dann dem Kunden schreiben.",
+    "The invoice names no email address of the business partner.": "Auf der Rechnung steht keine E-Mail-Adresse des Geschäftspartners.",
+    "This server has no mail service yet. The message was not sent.": "Der Versand ist noch nicht eingerichtet. Die Nachricht wurde nicht gesendet.",
+    "The mail could not be sent.": "Die Nachricht konnte nicht gesendet werden.",
+    "The daily limit of 50 messages is reached.": "Das Tageslimit von 50 Nachrichten ist erreicht.",
+    "Please confirm your email address first. We sent you a link.": "Bitte zuerst Ihre E-Mail-Adresse bestätigen. Wir haben Ihnen einen Link geschickt.",
     "The password needs at least 8 characters.": "Das Passwort braucht mindestens 8 Zeichen.",
     "The email address is invalid.": "Die E-Mail-Adresse ist ungültig.",
     "The company email is invalid.": "Die Firmen-E-Mail ist ungültig.",
@@ -2280,7 +2282,8 @@ function listTitle(name) {
   return titles.list;
 }
 
-function crumbFor(name) {
+function crumbFor(name, item) {
+  if (name === "detail" && item) return item.direction === "incoming" ? "Einkauf / Eingangsrechnungen" : item.invoice.kind === "credit" ? "Verkauf / Gutschriften" : "Verkauf / Rechnungen";
   if (name === "list" && state.listMode === "credits") return "Verkauf / Gutschriften";
   if (name === "list" && state.listMode === "incoming") return "Einkauf / Eingangsrechnungen";
   if (name === "list") return "Verkauf / Rechnungen";
@@ -2305,50 +2308,6 @@ function applyModules() {
   if (!form) return;
   for (const key of ["quotes", "recurring", "reminders", "peppol"]) {
     if (form[key]) form[key].checked = state.modules[key] !== false;
-  }
-}
-
-function openSearch() {
-  const dialog = document.getElementById("search-dialog");
-  document.getElementById("global-search").value = "";
-  renderSearch();
-  dialog.showModal();
-  document.getElementById("global-search").focus();
-}
-
-function renderSearch() {
-  const query = document.getElementById("global-search").value.trim().toLowerCase();
-  const pages = [
-    ["Übersicht", "dashboard"],
-    ["Rechnungen", "list"],
-    ["Kontakte", "customers"],
-    ...(hasFeature("crm") ? [["Pipeline", "pipeline"], ["Aufgaben", "tasks"]] : []),
-    ["Produkte", "products"],
-    ["Einstellungen", "settings"],
-  ];
-  const hits = [];
-  for (const [label, view] of pages) {
-    if (!query || label.toLowerCase().includes(query)) hits.push({ label, view });
-  }
-  for (const item of state.invoices) {
-    const label = `${item.invoice.number || "Ohne Nummer"} · ${partyName(item)}`;
-    if (query && label.toLowerCase().includes(query)) hits.push({ label, id: item.id });
-  }
-  for (const customer of state.customers) {
-    if (query && customer.name.toLowerCase().includes(query)) hits.push({ label: `Kontakt · ${customer.name}`, view: "customers" });
-  }
-  for (const product of state.products) {
-    if (query && product.name.toLowerCase().includes(query)) hits.push({ label: `Produkt · ${product.name}`, view: "products" });
-  }
-  document.getElementById("search-results").innerHTML = hits.slice(0, 12).map((hit, index) => `<button class="ghost" type="button" data-hit="${index}">${escapeHtml(hit.label)}</button>`).join("") || `<p class="muted">Kein Treffer.</p>`;
-  const shown = hits.slice(0, 12);
-  for (const button of document.querySelectorAll("[data-hit]")) {
-    button.addEventListener("click", async () => {
-      const hit = shown[Number(button.dataset.hit)];
-      document.getElementById("search-dialog").close();
-      if (hit.id) await openDetail(hit.id);
-      else await openView(hit.view);
-    });
   }
 }
 

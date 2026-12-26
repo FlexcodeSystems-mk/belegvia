@@ -78,8 +78,14 @@ export type StoredInvoice = {
   // Where this document came from: an accepted quote, or the partial invoices of a final invoice.
   origin?: { kind: "quote" | "partials" | "time"; ids: string[]; label?: string };
   // Internal notes of the team. They are never sent and never part of the invoice.
-  notes?: { at: string; userId: string; text: string }[];
+  notes?: { at: string; userId: string; text: string; pinned?: boolean }[];
+  // Mails written to the business partner from the record. Each one is also an entry in the archive chain.
+  messages?: { at: string; userId: string; to: string; subject: string; text: string; seq: number }[];
+  // What a person changed in a draft, old and new value.
+  changes?: { at: string; seq: number; fields: FieldChange[] }[];
 };
+
+export type FieldChange = { field: "number" | "issueDate" | "dueDate" | "buyer" | "lines" | "gross"; from: string; to: string };
 
 export type OriginalFile = { sha256: string; name: string; mime: string; size: number };
 export type OriginalInput = { content: Buffer; name?: string; mime?: string };
@@ -204,6 +210,11 @@ export type Activity = {
   done: boolean;
   createdAt: string;
   userId: string;
+  // Hosted edition: the invoice this step belongs to, who does it, and how it ended.
+  invoiceId?: string;
+  assigneeId?: string;
+  doneAt?: string;
+  feedback?: string;
 };
 
 export type Product = {
@@ -1186,11 +1197,16 @@ export class TenantStore {
     }
     const prepared = normalizeInvoice(invoice);
     prepared.attachments = this.keepAttachments(actor, prepared.attachments);
+    const fields = changedFields(stored.invoice, prepared);
     stored.invoice = prepared;
     stored.xml = xml;
     await this.applyChecks(actor, stored);
     if (stored.status !== "draft") throw new Error("Only a draft can be changed.");
     this.archive(actor.tenantId, stored.id, "saved", xml, actor.userId);
+    if (fields.length) {
+      const seq = this.chainFor(actor.tenantId).at(-1)?.seq ?? -1;
+      stored.changes = [...(stored.changes ?? []), { at: new Date().toISOString(), seq, fields }].slice(-200);
+    }
     this.persist();
     return stored;
   }
@@ -1808,13 +1824,28 @@ export class TenantStore {
   timeline(actor: Session, invoiceId: string) {
     const stored = this.getInvoice(actor, invoiceId);
     const users = new Map(this.listUsers(actor).map((user) => [user.id, user.email]));
-    const events = this.chainFor(actor.tenantId)
+    const messages = new Map((stored.messages ?? []).map((message) => [message.seq, message]));
+    const changes = new Map((stored.changes ?? []).map((change) => [change.seq, change.fields]));
+    const events: TimelineEvent[] = this.chainFor(actor.tenantId)
       .filter((entry) => entry.invoiceId === invoiceId)
-      .map((entry) => ({ at: entry.at, action: entry.action, user: entry.userId ? users.get(entry.userId) ?? "" : "", proof: entry.hash.slice(0, 16), seq: entry.seq }));
+      .map((entry) => {
+        const message = entry.action === "message" ? messages.get(entry.seq) : undefined;
+        return {
+          at: entry.at,
+          action: entry.action,
+          user: entry.userId ? users.get(entry.userId) ?? "" : "",
+          proof: entry.hash.slice(0, 16),
+          seq: entry.seq,
+          ...(message ? { text: message.text, subject: message.subject, to: message.to } : {}),
+          ...(changes.has(entry.seq) ? { fields: changes.get(entry.seq) } : {}),
+        };
+      });
     for (const payment of stored.payments ?? []) {
       events.push({ at: payment.at, action: `payment:${payment.source}:${payment.amount.toFixed(2)}`, user: "", proof: "", seq: -1 });
     }
-    for (const note of stored.notes ?? []) events.push({ at: note.at, action: "note", user: users.get(note.userId) ?? "", proof: "", seq: -1, text: note.text } as (typeof events)[number]);
+    for (const note of stored.notes ?? []) {
+      events.push({ at: note.at, action: "note", user: users.get(note.userId) ?? "", proof: "", seq: -1, text: note.text, pinned: Boolean(note.pinned) });
+    }
     events.sort((a, b) => a.at.localeCompare(b.at));
     const outgoing = stored.direction === "outgoing";
     const order = outgoing ? ["draft", "approved", "sent", "paid"] : ["received", "approved", "paid"];
@@ -1864,6 +1895,47 @@ export class TenantStore {
     stored.notes = [...(stored.notes ?? []), { at: new Date().toISOString(), userId: actor.userId, text: clean }].slice(-200);
     this.persist();
     return stored.notes;
+  }
+
+  // A pinned note stays at the top of the record.
+  pinNote(actor: Session, invoiceId: string, at: string, pinned: boolean) {
+    this.requireRole(actor, ["owner", "creator", "approver"]);
+    const stored = this.getInvoice(actor, invoiceId);
+    const note = (stored.notes ?? []).find((entry) => entry.at === at);
+    if (!note) throw new Error("Note not found.");
+    note.pinned = pinned || undefined;
+    this.persist();
+    return stored.notes;
+  }
+
+  // ---- Mails to the business partner, written on the record
+  // The address always comes from the invoice, never from the request: an account must not become a mail cannon.
+  messageDraft(actor: Session, invoiceId: string, subject: string, text: string) {
+    this.requireRole(actor, ["owner", "creator", "approver"]);
+    this.assertEmailConfirmed(actor);
+    const stored = this.getInvoice(actor, invoiceId);
+    if (stored.direction === "outgoing" && stored.status === "draft") throw new Error("Approve the invoice before writing to the customer.");
+    const partner = stored.direction === "incoming" ? stored.invoice.seller : stored.invoice.buyer;
+    const to = String(partner?.email ?? "").trim();
+    if (!to) throw new Error("The invoice names no email address of the business partner.");
+    const cleanText = String(text ?? "").trim().slice(0, 5000);
+    if (!cleanText) throw new Error("A message needs text.");
+    const cleanSubject = String(subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 200) || `Rechnung ${stored.invoice.number ?? ""}`.trim();
+    const today = new Date().toISOString().slice(0, 10);
+    const sentToday = this.listInvoices(actor).reduce((sum, item) => sum + (item.messages ?? []).filter((message) => message.at.startsWith(today)).length, 0);
+    if (sentToday >= 50) throw new Error("The daily limit of 50 messages is reached.");
+    const tenant = this.requireTenant(actor.tenantId);
+    const reply = tenant.profile?.email || this.users.get(actor.userId)?.email;
+    return { to, subject: cleanSubject, text: cleanText, company: tenant.name, replyTo: reply };
+  }
+
+  recordMessage(actor: Session, invoiceId: string, message: { to: string; subject: string; text: string }) {
+    const stored = this.getInvoice(actor, invoiceId);
+    this.archive(actor.tenantId, stored.id, "message", `To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`, actor.userId);
+    const entry = this.chainFor(actor.tenantId).at(-1)!;
+    stored.messages = [...(stored.messages ?? []), { at: entry.at, userId: actor.userId, to: message.to, subject: message.subject, text: message.text, seq: entry.seq }];
+    this.persist();
+    return stored.messages;
   }
 
   // ---- The receiving side at a glance
@@ -2322,4 +2394,33 @@ export function verifyPassword(password: string, stored: string): boolean {
 function sameReference(a: string | undefined, b: string | undefined): boolean {
   const clean = (value: string | undefined) => String(value ?? "").replace(/[\s\-_/.]/g, "").toLowerCase();
   return Boolean(clean(a)) && clean(a) === clean(b);
+}
+
+type TimelineEvent = {
+  at: string;
+  action: string;
+  user: string;
+  proof: string;
+  seq: number;
+  text?: string;
+  subject?: string;
+  to?: string;
+  pinned?: boolean;
+  fields?: FieldChange[];
+};
+
+// The fields a person looks for in the history of a draft: old value and new value.
+function changedFields(before: Invoice, after: Invoice): FieldChange[] {
+  const lines = (invoice: Invoice) => (invoice.lines ?? []).map((line) => [line.name, line.quantity, line.netPrice, line.discountPercent ?? 0, line.vatRate].join("|")).join("\n");
+  const total = (invoice: Invoice) => invoiceTotals(invoice).payable.toFixed(2);
+  const pairs: [FieldChange["field"], string, string][] = [
+    ["number", before.number ?? "", after.number ?? ""],
+    ["issueDate", before.issueDate ?? "", after.issueDate ?? ""],
+    ["dueDate", before.dueDate ?? "", after.dueDate ?? ""],
+    ["buyer", before.buyer?.name ?? "", after.buyer?.name ?? ""],
+    ["gross", total(before), total(after)],
+  ];
+  const changed = pairs.filter(([, from, to]) => from !== to).map(([field, from, to]) => ({ field, from, to }));
+  if (lines(before) !== lines(after)) changed.push({ field: "lines", from: String(before.lines?.length ?? 0), to: String(after.lines?.length ?? 0) });
+  return changed;
 }

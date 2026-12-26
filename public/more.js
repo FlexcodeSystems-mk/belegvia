@@ -44,6 +44,7 @@ async function refreshInboxCount() {
     const waiting = inbox.counts.confirm + inbox.counts.check + inbox.counts.approve;
     const badge = byId("bottom-inbox-count");
     badge.textContent = waiting;
+    setNavCount("inbox", waiting);
     badge.classList.toggle("hidden", !waiting);
     return inbox;
   } catch { return undefined; }

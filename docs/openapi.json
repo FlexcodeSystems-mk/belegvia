@@ -1215,12 +1215,88 @@
         }
       }
     },
+    "/invoices/{id}/messages": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "POST /invoices/:id/messages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request was refused; the body names the reason in the field error"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        }
+      }
+    },
     "/invoices/{id}/notes": {
       "post": {
         "tags": [
           "invoices"
         ],
         "summary": "POST /invoices/:id/notes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request was refused; the body names the reason in the field error"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/notes/pin": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "POST /invoices/:id/notes/pin",
         "parameters": [
           {
             "name": "id",

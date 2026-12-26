@@ -97,6 +97,22 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext) {
     return ctx.store.addNote(sessionFrom(ctx, request), (request.params as { id: string }).id, String((request.body as { text?: string }).text ?? ""));
   });
 
+  app.post("/invoices/:id/notes/pin", async (request) => {
+    const body = (request.body ?? {}) as { at?: string; pinned?: boolean };
+    return ctx.store.pinNote(sessionFrom(ctx, request), (request.params as { id: string }).id, String(body.at ?? ""), Boolean(body.pinned));
+  });
+
+  // A mail to the business partner about this document. It goes to the address on the invoice and is kept in the archive.
+  app.post("/invoices/:id/messages", async (request) => {
+    const session = sessionFrom(ctx, request);
+    const id = (request.params as { id: string }).id;
+    const body = (request.body ?? {}) as { subject?: string; text?: string };
+    const mail = ctx.store.messageDraft(session, id, body.subject ?? "", body.text ?? "");
+    const result = await sendTextMail({ to: mail.to, subject: mail.subject, text: `${mail.text}\n\n-- \n${mail.company}`, replyTo: mail.replyTo });
+    if (!result.sent) throw new Error(result.provider === "none" ? "This server has no mail service yet. The message was not sent." : (result.reason ?? "The mail could not be sent."));
+    return ctx.store.recordMessage(session, id, mail);
+  });
+
   app.get("/invoices/:id/assessment", async (request) => {
     return ctx.store.assessment(sessionFrom(ctx, request), (request.params as { id: string }).id);
   });
