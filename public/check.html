@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>E-Rechnung prüfen · Belegvia</title>
+    <meta name="description" content="XRechnung oder ZUGFeRD hochladen und sofort sehen, ob die Datei eine gültige E-Rechnung ist. Ohne Konto, die Datei wird nicht gespeichert." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/check.css" />
+  </head>
+  <body class="check-page">
+    <a class="skip-link" href="#check-main">Zum Inhalt</a>
+    <header class="check-header">
+      <a href="/"><img src="/brand/logo.svg" alt="Belegvia" width="150" height="41" /></a>
+      <label class="lang-switch">Sprache <select class="lang-select" data-keep-language><option value="de">Deutsch</option><option value="en">English</option></select></label>
+    </header>
+    <main id="check-main" class="check-main">
+      <h1>E-Rechnung prüfen</h1>
+      <p class="check-lead">XRechnung oder ZUGFeRD hochladen und sehen, ob die Datei eine gültige E-Rechnung ist. Ohne Konto. Die Datei wird geprüft und nicht gespeichert.</p>
+      <form id="check-form" class="check-drop">
+        <label for="check-file"><strong>Datei wählen oder hierher ziehen</strong><span>XML oder PDF, bis 5 MB</span></label>
+        <input id="check-file" name="file" type="file" accept=".xml,.pdf,application/xml,text/xml,application/pdf" />
+      </form>
+      <p id="check-status" class="muted" role="status" aria-live="polite"></p>
+      <section id="check-result" class="hidden" aria-live="polite">
+        <div id="check-summary" class="grid-3 detail-facts"></div>
+        <div id="check-verdict"></div>
+        <ul id="check-facts" class="check-facts"></ul>
+      </section>
+      <section class="check-explain">
+        <h2>Was geprüft wird</h2>
+        <ul>
+          <li><strong>Format:</strong> Ist die Datei überhaupt eine E-Rechnung? Ein einfaches PDF ist keine.</li>
+          <li><strong>Pflichtangaben:</strong> Fehlt etwas, das das Umsatzsteuergesetz verlangt?</li>
+          <li><strong>Geschäftsregeln:</strong> Passen Summen, Steuersätze und Codes zusammen?</li>
+          <li><strong>PDF gegen Datensatz:</strong> Zeigt das sichtbare PDF dieselben Werte wie die Daten?</li>
+        </ul>
+        <p class="muted" id="check-versions"></p>
+        <p class="muted">Die Einordnung ist eine Hilfe und keine Steuerberatung.</p>
+        <p><a class="button-link" href="/">Mit Belegvia jede Rechnung automatisch prüfen</a></p>
+      </section>
+    </main>
+    <script src="/lang-en.js"></script>
+    <script src="/i18n.js"></script>
+    <script src="/check.js"></script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+export const featureModules = [
+  { id: "auth", name: "Anmeldung", edition: "core", area: "internal" },
+  { id: "company", name: "Firma", edition: "core", area: "internal" },
+  { id: "contacts", name: "Kontakte", edition: "core", area: "internal" },
+  { id: "products", name: "Produkte", edition: "core", area: "internal" },
+  { id: "invoices", name: "Rechnungen", edition: "core", area: "internal" },
+  { id: "receive", name: "Empfang", edition: "core", area: "internal" },
+  { id: "sending", name: "Standardversand", edition: "core", area: "internal" },
+  { id: "payments", name: "Zahlungen", edition: "core", area: "internal" },
+  { id: "archive", name: "Archiv", edition: "core", area: "internal" },
+  { id: "portal", name: "Lieferantenportal", edition: "enterprise", area: "internal" },
+  { id: "quotes", name: "Angebote", edition: "core", area: "internal" },
+  { id: "recurring", name: "Wiederkehrende Rechnungen", edition: "enterprise", area: "internal" },
+  { id: "reminders", name: "Mahnungen", edition: "enterprise", area: "internal" },
+  { id: "access", name: "Zugang", edition: "core", area: "internal" },
+  { id: "peppol", name: "Peppol", edition: "enterprise", area: "internal" },
+  { id: "public-pages", name: "Öffentliche Seiten", edition: "enterprise", area: "wordpress" },
+] as const;
