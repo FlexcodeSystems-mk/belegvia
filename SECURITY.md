@@ -4,7 +4,7 @@
 
 Please do not open a public issue for a security problem.
 
-Send a report to **hallo@belegvia.io** with the word "Security" in the subject. Say what you found, how to reproduce it, and which version or commit you tested. You will get an answer within five working days.
+Report it [privately on GitHub](https://github.com/FlexcodeSystems-mk/belegvia/security/advisories/new), or send it to **hello@belegvia.io** with the word "Security" in the subject. Say what you found, how to reproduce it, and which version or commit you tested. You will get an answer within five working days.
 
 We ask for 90 days to fix a problem before details are published. We name reporters in the release notes if they wish.
 

@@ -1,3 +1,4 @@
+import { defaultSendingStatus } from "../mail/sending.js";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { assess, repairNotes, type Assessment } from "../engine/assessment.js";
 import { secondOpinion, type SecondOpinion } from "../validation/second.js";
@@ -323,6 +324,12 @@ type ResetRecord = { tokenHash: string; userId: string; expiresAt: string; purpo
 // A hosted server sets REQUIRE_EMAIL_CONFIRMATION=1 so nobody can act under an address they do not own.
 export function emailConfirmationRequired(): boolean {
   return process.env.REQUIRE_EMAIL_CONFIRMATION === "1";
+}
+
+// Nobody can follow a link that was never sent. While the server has no mail service, new addresses are
+// marked as unconfirmed but nothing is blocked. The rule takes effect once mail works.
+function emailConfirmationEnforced(): boolean {
+  return emailConfirmationRequired() && defaultSendingStatus().ready;
 }
 
 // A refusal that is answered with its own status code instead of the general 400.
@@ -728,7 +735,7 @@ export class TenantStore {
   }
 
   emailPending(actor: Session): boolean {
-    return emailConfirmationRequired() && this.users.get(actor.userId)?.emailPending === true;
+    return emailConfirmationEnforced() && this.users.get(actor.userId)?.emailPending === true;
   }
 
   // Sending mail, inviting people and similar steps wait until the address is confirmed.

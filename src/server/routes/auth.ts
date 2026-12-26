@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { BRAND } from "../../brand.js";
-import { sendTextMail } from "../../mail/sending.js";
+import { defaultSendingStatus, sendTextMail } from "../../mail/sending.js";
 import { timingSafeEqual } from "node:crypto";
 import { AttemptLimiter } from "../../access/limiter.js";
 import { issueSession, publicOrigin, requireSession, sessionFrom, tokenFrom, type AppContext } from "../context.js";
@@ -102,6 +102,8 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post("/password/reset-request", async (request) => {
+    // Without a mail service no link can arrive. Say so instead of letting people wait for it.
+    if (!defaultSendingStatus().ready) throw new Error("This server cannot send mail at the moment. Please ask the operator for a new password link.");
     const email = String((request.body as { email?: string }).email ?? "");
     const keys = [`reset:${request.ip}`, `reset:${email.toLowerCase()}`];
     ctx.limiter.assertAllowed(keys);

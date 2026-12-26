@@ -618,7 +618,19 @@ function showAuth(which) {
 }
 
 async function enter(url, data) {
-  const result = await api(url, { method: "POST", body: data, auth: false });
+  let result;
+  try {
+    result = await api(url, { method: "POST", body: data, auth: false });
+  } catch (error) {
+    // The address already has an account: take the visitor to the sign-in form with it filled in.
+    if (url === "/tenants" && error.message === "This email is already in use.") {
+      showAuth("login");
+      const form = document.getElementById("login-form");
+      form.email.value = data.email;
+      form.password.focus();
+    }
+    throw error;
+  }
   state.token = result.token;
   state.role = result.role;
   localStorage.setItem("token", result.token);
@@ -2015,7 +2027,8 @@ async function api(url, options = {}) {
   const text = await response.text();
   const data = text ? JSON.parse(text) : {};
   if (!response.ok) {
-    if (response.status === 401) {
+    // A wrong password is an answer to show. Only a lost session goes back to the sign-in page.
+    if (response.status === 401 && options.auth !== false) {
       localStorage.removeItem("token");
       location.reload();
     }
@@ -2112,7 +2125,8 @@ function partyFromCompany(buyerName, lineName, netPrice) {
 }
 
 function setStatus(message, isError = false) {
-  const node = document.getElementById("status");
+  // Before sign-in the application is hidden, and so is its message line. The sign-in card has its own.
+  const node = document.getElementById(document.getElementById("auth").style.display === "none" ? "status" : "auth-status");
   node.textContent = message;
   node.className = isError ? "status error" : "status";
   // Start the fade again for every new message.
@@ -2127,6 +2141,9 @@ function germanError(message) {
   const wait = /^Too many attempts\. Try again in (\d+) minutes\.$/.exec(message || "");
   if (wait) return `Zu viele Versuche. Bitte in ${wait[1]} Minuten erneut versuchen.`;
   const map = {
+    "This email is already in use.": "Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte melden Sie sich an.",
+    "This server cannot send mail at the moment. Please ask the operator for a new password link.": "Der Server kann gerade keine Mails senden. Bitte fordern Sie beim Betreiber einen neuen Passwort-Link an.",
+    "Email or password is wrong.": "E-Mail oder Passwort ist falsch.",
     "Save the company IBAN first.": "Bitte zuerst die Firmen-IBAN speichern.",
     "The VAT ID was not confirmed by the live VAT service.": "Die USt-IdNr. wurde vom Live-Dienst nicht bestätigt.",
     "The live VAT service did not answer. Only the format was checked.": "Der Live-Dienst hat nicht geantwortet. Nur das Format wurde geprüft.",
@@ -2137,7 +2154,6 @@ function germanError(message) {
     "The invoice still has errors.": "Die Rechnung hat noch Fehler.",
     "Sign in required.": "Bitte anmelden.",
     "The password needs at least 8 characters.": "Das Passwort braucht mindestens 8 Zeichen.",
-    "This email is already in use.": "Diese E-Mail-Adresse wird schon verwendet.",
     "The email address is invalid.": "Die E-Mail-Adresse ist ungültig.",
     "The company email is invalid.": "Die Firmen-E-Mail ist ungültig.",
     "This invoice was already approved.": "Diese Rechnung ist schon freigegeben.",

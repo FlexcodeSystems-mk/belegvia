@@ -1,49 +1,44 @@
-<p><img src="assets/brand/logo-community.svg" alt="Belegvia Community" height="72"></p>
+<p align="center"><img src="assets/brand/logo-community.svg" alt="Belegvia Community" height="72"></p>
 
-# Belegvia Community
+<p align="center"><strong>Free, self-hosted e-invoicing for one company.</strong><br>
+Create, check, send, receive and archive XRechnung and ZUGFeRD on your own server.</p>
 
-E-Rechnungen, die stimmen.
+<p align="center">
+<a href="LICENSE"><img alt="Licence: LGPL-3.0" src="https://img.shields.io/badge/licence-LGPL--3.0-0b5552"></a>
+<a href="https://github.com/FlexcodeSystems-mk/belegvia/actions/workflows/ci.yml"><img alt="Checks" src="https://github.com/FlexcodeSystems-mk/belegvia/actions/workflows/ci.yml/badge.svg"></a>
+<img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-22%2B-0b5552">
+</p>
 
-Free, self-hosted software to create, check, send, receive and archive German e-invoices.
-It covers what one company needs to meet the e-invoice duty.
+<p align="center"><a href="https://belegvia.io/en/">Website</a> · <a href="#quick-start">Quick start</a> · <a href="SUPPORT.md">Support</a> · <a href="SECURITY.md">Security</a> · <a href="DISCLAIMER.md">Responsibility</a></p>
 
-## What it does
+![Overview of open items and turnover](docs/images/dashboard.webp)
 
-- Invoices, credit notes, corrections, partial and final invoices, and quotes
-- ZUGFeRD (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED) and XRechnung, as XML and as PDF/A-3 with embedded XML
-- Charges and discounts on the whole invoice, service period, cash discount (Skonto), order, contract and project reference, attached files
-- PDF in German or English; screens in German or English
-- Every invoice is checked by its own rules and by the official KoSIT validator
-- Check result sorted into format, content and business rule errors, with the consequence and a repair note; a check certificate as PDF per invoice
-- ZUGFeRD: the visible PDF is compared with the data. A second validator can give a second opinion.
-- A public check page without an account (`PUBLIC_CHECKER=1`, then `/check.html`)
-- A check light in the entry form, presets for tax cases and payment terms, labour share for trades (section 35a EStG)
-- An inbox for the receiving side, bulk approval, internal notes, a warning for gaps in the invoice numbers
-- Sales report by month, customer, service and tax; exchange rates for foreign currency
-- Quote, order confirmation and delivery note as PDF; hours that become invoices; price lists; purchase orders compared with bills
-- Made for phones: bottom bar, entry form in steps, cards instead of tables, installable on the home screen
-- Tax cases: standard rates, reverse charge, EU deliveries, exports, exempt and out-of-scope sales, line discounts. The exemption reason is printed on the PDF.
-- Sending by download or through your own SMTP server
-- Receiving by upload of XML or PDF and by pasted email. The original file is kept unchanged.
-- Rejecting a received invoice with a reason and a reply for the supplier
-- Hash-chain archive with audit export and a check of the chain
-- Contacts, products, open items, GiroCode, CSV export and import
-- Import of contacts and products from CSV files of other tools, with a preview
-- Sign-in with roles, invitations, second factor, sign-in limits
-- One company, up to three users, no invoice limit, no end date
+## Why Belegvia
 
-## What it does not do
+German companies must be able to receive e-invoices since 2025 and have to issue them from 2027 or 2028.
+Belegvia Community covers that duty for one company:
 
-The hosted edition adds automation, team controls, integrations and operation:
-recurring invoices, reminders, bank import and SEPA files, DATEV export, Peppol, a company mailbox,
-a supplier portal, AI reading of plain PDFs, custom fields, API keys, webhooks, a sales pipeline, several companies,
-approval by mail link, a duplicate warning, an export for tax audits, a generated procedure documentation,
-a free seat for the tax adviser, inbox sorting, a monthly check report and a customer portal.
-None of that code is in this repository, neither on the server side nor in the browser files.
+- **Free of charge.** No licence fee, no invoice limit, no end date, no account with us.
+- **Checked before it leaves.** Every invoice runs through the official KoSIT validator, the one public authorities use.
+- **Your data stays with you.** The program runs on your server and sends nothing to us.
+- **Open source.** Read it, change it, audit it. LGPL, version 3.
 
-Both editions use the same data format. A company can move its data to the hosted edition without conversion.
+![Result of a check, with the consequence and how to repair it](docs/images/check.webp)
 
-## Run it
+## Quick start
+
+With Docker (starts the app and PostgreSQL):
+
+```bash
+git clone https://github.com/FlexcodeSystems-mk/belegvia.git
+cd belegvia
+cp .env.example .env        # set POSTGRES_PASSWORD, PUBLIC_APP_URL and SETUP_TOKEN
+docker compose up -d --build
+```
+
+The app listens on 127.0.0.1:3000. Put a reverse proxy with TLS in front of it.
+
+Without Docker:
 
 Needs Node.js 22 or newer and Java 21 or newer (for the official validator).
 
@@ -61,26 +56,59 @@ Settings, all optional:
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE=1` to send invoices and password mails
 - `PUBLIC_APP_URL` for links in mails. Required with `NODE_ENV=production`.
 - `DATABASE_URL` to keep the data in PostgreSQL instead of files (one row per record; only changed rows are written)
-- `REQUIRE_EMAIL_CONFIRMATION=1` so a new account must confirm its address by mail before it can send or invite
+- `REQUIRE_EMAIL_CONFIRMATION=1` so a new account must confirm its address by mail before it can send or invite (takes effect once mail is set up)
+- `SETUP_TOKEN` so that only someone who knows this code can create the company
+- `PUBLIC_CHECKER=1` for the public check page
 - `SECURITY_CONTACT` to answer at `/.well-known/security.txt`
 - `TRUST_PROXY=1` behind a reverse proxy
 - `SESSION_DAYS` (default 30), `LOGIN_MAX_ATTEMPTS` (default 5)
 
-## Checks
+## Features
 
-```
-npm test               # unit and API tests, with the official KoSIT validator
-npm run format-check   # PDF/A-3 and the reduced ZUGFeRD profiles, with the Mustang validator (downloads it once)
-npm run build && npm run browser-check   # a real browser: editor, receiving, import, every screen, English
-npm run openapi        # writes docs/openapi.json from the routes
-```
+### Create
 
-`npm test` also runs the database tests when `TEST_DATABASE_URL` points at an empty PostgreSQL database.
-The browser check scans for accessibility problems when axe-core is present: `npm install --no-save axe-core`.
-The same checks run on every push (`.github/workflows/ci.yml`), and once a week a workflow looks for known
-vulnerabilities and for newer XRechnung rules.
+- Invoices, credit notes, corrections, partial and final invoices, and quotes
+- ZUGFeRD (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED) and XRechnung, as XML and as PDF/A-3 with embedded XML
+- Charges and discounts on the whole invoice, service period, cash discount (Skonto), order, contract and project reference, attached files
+- PDF in German or English; screens in German or English
+- Quote, order confirmation and delivery note as PDF; hours that become invoices; price lists; purchase orders compared with bills
+- Tax cases: standard rates, reverse charge, EU deliveries, exports, exempt and out-of-scope sales, line discounts. The exemption reason is printed on the PDF.
 
-The API is described in `docs/openapi.json`: every path with its purpose. Request and response fields are not described yet.
+### Check
+
+- Every invoice is checked by its own rules and by the official KoSIT validator
+- Check result sorted into format, content and business rule errors, with the consequence and a repair note; a check certificate as PDF per invoice
+- ZUGFeRD: the visible PDF is compared with the data. A second validator can give a second opinion.
+- A public check page without an account (`PUBLIC_CHECKER=1`, then `/check.html`)
+- A check light in the entry form, presets for tax cases and payment terms, labour share for trades (section 35a EStG)
+
+### Receive and archive
+
+- An inbox for the receiving side, bulk approval, internal notes, a warning for gaps in the invoice numbers
+- Receiving by upload of XML or PDF and by pasted email. The original file is kept unchanged.
+- Rejecting a received invoice with a reason and a reply for the supplier
+- Hash-chain archive with audit export and a check of the chain
+
+### Work with it
+
+- Sales report by month, customer, service and tax; exchange rates for foreign currency
+- Made for phones: bottom bar, entry form in steps, cards instead of tables, installable on the home screen
+- Sending by download or through your own SMTP server
+- Contacts, products, open items, GiroCode, CSV export and import
+- Import of contacts and products from CSV files of other tools, with a preview
+- Sign-in with roles, invitations, second factor, sign-in limits
+- One company, up to three users, no invoice limit, no end date
+
+## Community and Cloud
+
+The hosted edition adds automation, team controls, integrations and operation:
+recurring invoices, reminders, bank import and SEPA files, DATEV export, Peppol, a company mailbox,
+a supplier portal, AI reading of plain PDFs, custom fields, API keys, webhooks, a sales pipeline, several companies,
+approval by mail link, a duplicate warning, an export for tax audits, a generated procedure documentation,
+a free seat for the tax adviser, inbox sorting, a monthly check report and a customer portal.
+None of that code is in this repository, neither on the server side nor in the browser files.
+
+Both editions use the same data format. A company can move its data to the hosted edition without conversion.
 
 ## Before a server goes live
 
@@ -98,32 +126,41 @@ The app listens on 127.0.0.1:3000; put a reverse proxy with TLS in front of it.
 `data/state.json` holds the records, `data/state.json.bak` the save before the last one, and `data/blobs/` every archived file once, named by its SHA-256.
 Back up the whole `data/` folder. If `state.json` is damaged, the app refuses to start and names the backup file.
 
+## Checks
+
+```
+npm test               # unit and API tests, with the official KoSIT validator
+npm run format-check   # PDF/A-3 and the reduced ZUGFeRD profiles, with the Mustang validator (downloads it once)
+npm run build && npm run browser-check   # a real browser: editor, receiving, import, every screen, English
+npm run openapi        # writes docs/openapi.json from the routes
+```
+
+`npm test` also runs the database tests when `TEST_DATABASE_URL` points at an empty PostgreSQL database.
+The browser check scans for accessibility problems when axe-core is present: `npm install --no-save axe-core`.
+The same checks run on every push (`.github/workflows/ci.yml`), and once a week a workflow looks for known
+vulnerabilities and for newer XRechnung rules.
+
+The API is described in `docs/openapi.json`: every path with its purpose. Request and response fields are not described yet.
+
 ## Limits you should know
 
 - The PDF output passes the Mustang validator (veraPDF) as PDF/A-3. It carries no certificate from a testing body.
 - MINIMUM and BASIC WL are not invoices in the sense of the German e-invoice duty. The app says so when you choose them.
 - A final invoice lists each partial payment with its net and tax share. Have your tax adviser confirm the layout for your case.
 - Accessibility: an automated scan finds no problems. No test with a screen reader was made.
-- You are responsible for your tax and archive duties. This software is a tool, not tax advice.
 - A server with `NODE_ENV=production` belongs behind a reverse proxy that serves HTTPS.
 
 ## Responsibility and liability
 
-You run this software yourself, on your own responsibility. The people who publish it do not operate your server,
-do not see your data and do not check your invoices. In particular you are responsible for:
+Whoever runs this software is responsible for it: for the invoices, the taxes, the archive, data protection, security and
+backups. It is provided free of charge, "as is" and without any warranty. To the extent permitted by law,
+Codentia Technologies LLC and the contributors are not liable for damage from using it or from not being able to use it.
+It is a tool and gives no tax or legal advice. The full text is in [DISCLAIMER.md](DISCLAIMER.md).
 
-- the content, the tax treatment and the timely sending of every invoice, also when a check in the software reports no error
-- meeting the rules that apply to you (e-invoice duty, VAT, bookkeeping, retention periods, data protection)
-- security, updates, access rights and backups of your installation
+## Contributing and support
 
-The software is provided "as is", free of charge and without any warranty. To the extent permitted by law,
-Codentia Technologies LLC and the contributors are not liable for any damage from the use of the software or from not
-being able to use it, including wrong or rejected invoices, tax claims, penalties, lost data and lost profit.
-Liability that the law does not allow to be excluded, for example for intent, stays unaffected.
-Sections 15 to 17 of the GNU General Public License, version 3, which are part of the licence, apply.
-
-A passed check, also by the official KoSIT validator, says that a file follows the technical rules. It does not say that
-the invoice is correct for tax purposes. When in doubt, ask a tax adviser.
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Questions: [SUPPORT.md](SUPPORT.md). Security problems: please follow [SECURITY.md](SECURITY.md) and do not open an issue.
 
 ## Licence
 
@@ -138,8 +175,3 @@ Belegvia parts under the same licence. Running it on your own server, also for o
 
 Third-party parts keep their own licences. See `legal/` and `THIRD-PARTY-NOTICES.txt` (written by `npm run license-check`).
 The official validator and its rule sets are downloaded at install time and are not part of this repository.
-
-## Contributing
-
-Contributions are welcome. So that the project can keep offering a hosted edition, contributors are asked to agree to
-`CONTRIBUTING.md` before a change is merged.

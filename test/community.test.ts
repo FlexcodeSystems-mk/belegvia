@@ -351,9 +351,23 @@ test("retention is never below eight years and pages carry a script policy", asy
 
 test("sign-up asks for a confirmed address when the server requires it", async () => {
   process.env.REQUIRE_EMAIL_CONFIRMATION = "1";
+  const smtp = process.env.SMTP_HOST;
+  delete process.env.SMTP_HOST;
   try {
     const store = new TenantStore();
     const app = await buildApp(store);
+    // Without a mail service the link cannot arrive, so nobody is held up, and nobody is promised a mail.
+    const first = await buildApp(new TenantStore());
+    const early = await first.inject({ method: "POST", url: "/tenants", payload: { name: "Früh GmbH", email: "frueh@firma.example", password: "secret-a" } });
+    assert.equal(early.json().emailPending, false);
+    const earlyHeaders = { authorization: `Bearer ${early.json().token}` };
+    assert.equal((await first.inject({ method: "POST", url: "/users/invite", headers: earlyHeaders, payload: { email: "c@firma.example", role: "viewer" } })).statusCode, 200);
+    const reset = await first.inject({ method: "POST", url: "/password/reset-request", payload: { email: "frueh@firma.example" } });
+    assert.match(reset.json().error, /cannot send mail/);
+    // Port 9 refuses at once: mail counts as set up, and the rule applies, also to the company from before.
+    process.env.SMTP_HOST = "127.0.0.1";
+    process.env.SMTP_PORT = "9";
+    assert.equal((await first.inject({ method: "GET", url: "/session", headers: earlyHeaders })).json().emailPending, true);
     const created = await app.inject({ method: "POST", url: "/tenants", payload: { name: "Neu GmbH", email: "neu@firma.example", password: "secret-a" } });
     assert.equal(created.json().emailPending, true);
     const headers = { authorization: `Bearer ${created.json().token}` };
@@ -381,6 +395,9 @@ test("sign-up asks for a confirmed address when the server requires it", async (
     assert.equal(inviteNow.statusCode, 200, inviteNow.body);
   } finally {
     delete process.env.REQUIRE_EMAIL_CONFIRMATION;
+    delete process.env.SMTP_PORT;
+    if (smtp == null) delete process.env.SMTP_HOST;
+    else process.env.SMTP_HOST = smtp;
   }
 });
 
