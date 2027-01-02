@@ -35,7 +35,7 @@
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
-    "xmlbuilder2": "^5.1.4"
+    "xmlbuilder2": "^5.1.5"
   },
   "devDependencies": {
     "@types/mailparser": "^3.9.0",
